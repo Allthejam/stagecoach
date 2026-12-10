@@ -205,6 +205,15 @@ export function RouteProvider({ children }: { children: ReactNode }) {
   const currentRouteIdRef = useRef<string>(currentRouteId);
   const surveyStatusRef = useRef<SurveyStatus>(surveyStatus);
   const surveyAverageSpeedKphRef = useRef<number>(surveyAverageSpeedKph);
+  const stationaryStartTimeRef = useRef<number | null>(null);
+  const stationaryAnchorCoordRef = useRef<[number, number] | null>(null);
+  const activeAutoStopIdRef = useRef<string | null>(null);
+
+  const resetStationaryDwell = () => {
+    stationaryStartTimeRef.current = null;
+    stationaryAnchorCoordRef.current = null;
+    activeAutoStopIdRef.current = null;
+  };
 
   useEffect(() => {
     currentRouteIdRef.current = currentRouteId;
@@ -637,6 +646,7 @@ export function RouteProvider({ children }: { children: ReactNode }) {
       coordinates: userGpsPosition || undefined
     };
     currentPauseLogRef.current = newPauseLog;
+    resetStationaryDwell();
     setSurveyStatus('paused');
     setIsPauseModalOpen(false);
     showToast(`Survey Paused (${pauseReason}) — Average Speed Protected`);
@@ -677,6 +687,7 @@ export function RouteProvider({ children }: { children: ReactNode }) {
     }
 
     setSurveyStatus('completed');
+    resetStationaryDwell();
     
     // Save telemetry to current route
     if (currentRoute) {
@@ -747,6 +758,7 @@ export function RouteProvider({ children }: { children: ReactNode }) {
     setSurveyPauseLogs([]);
     currentPauseLogRef.current = null;
     lastRecordedCoordRef.current = null;
+    resetStationaryDwell();
     setIsSurveySummaryModalOpen(false);
     setIsPauseModalOpen(false);
     setIsSetRiskModalOpen(false);
@@ -778,6 +790,71 @@ export function RouteProvider({ children }: { children: ReactNode }) {
           // Still stationary getting setup at the starting point
           return;
         }
+      }
+
+      // Automatic Vehicle Stop / Dwell Detection while driving (hands-free pinning for later review)
+      const nowMs = Date.now();
+      const anchor = stationaryAnchorCoordRef.current;
+      const distFromAnchorKm = anchor ? calculateHaversineDistanceKm(anchor[0], anchor[1], lat, lng) : 0;
+      const isStationary = speedMph < 1.5 && (!anchor || distFromAnchorKm < 0.015);
+
+      if (isStationary) {
+        if (!stationaryStartTimeRef.current) {
+          stationaryStartTimeRef.current = nowMs;
+          stationaryAnchorCoordRef.current = [lat, lng];
+        } else {
+          const dwellMs = nowMs - stationaryStartTimeRef.current;
+          if (dwellMs >= 10000 && !activeAutoStopIdRef.current && stationaryAnchorCoordRef.current) {
+            const stopCoord = stationaryAnchorCoordRef.current;
+            const autoStopId = 'stop_auto_' + nowMs;
+            let wasAdded = false;
+
+            updateCurrentRoute((prev) => {
+              const lastStop = prev.stops[prev.stops.length - 1];
+              const distFromLastStopKm = lastStop
+                ? calculateHaversineDistanceKm(lastStop.lat, lastStop.lng, stopCoord[0], stopCoord[1])
+                : 999;
+              // Avoid duplicate auto-pins within 25m of an existing stop
+              if (distFromLastStopKm < 0.025) {
+                return prev;
+              }
+              wasAdded = true;
+              const newAutoStop: RouteStop = {
+                id: autoStopId,
+                name: `Auto-Detected Stop #${prev.stops.length + 1}`,
+                stopType: 'other',
+                lat: stopCoord[0],
+                lng: stopCoord[1],
+                dwellMinutes: 1,
+                order: prev.stops.length + 1,
+                notes: 'Auto-detected vehicle stop during live drive — review & categorise later',
+              };
+              return {
+                ...prev,
+                stops: [...prev.stops, newAutoStop],
+                updatedAt: new Date().toISOString(),
+              };
+            });
+
+            activeAutoStopIdRef.current = autoStopId;
+            if (wasAdded) {
+              showToast('📍 Vehicle stop detected — Pin dropped for later review');
+            }
+          }
+        }
+      } else {
+        // Vehicle is moving again: finalize dwell minutes on any active auto-detected stop
+        if (activeAutoStopIdRef.current && stationaryStartTimeRef.current) {
+          const completedStopId = activeAutoStopIdRef.current;
+          const totalDwellMin = Math.max(1, Math.round((nowMs - stationaryStartTimeRef.current) / 60000));
+          updateCurrentRoute((prev) => ({
+            ...prev,
+            stops: prev.stops.map((s) =>
+              s.id === completedStopId ? { ...s, dwellMinutes: totalDwellMin } : s
+            ),
+          }));
+        }
+        resetStationaryDwell();
       }
 
       const lastCoord = lastRecordedCoordRef.current;

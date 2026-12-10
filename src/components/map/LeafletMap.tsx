@@ -73,6 +73,7 @@ export default function LeafletMap() {
     recordGpsBreadcrumb,
     isAutoCenterMap,
     setIsAutoCenterMap,
+    setIsCategorisationWizardOpen,
   } = useRouteContext();
 
   const { openPermissionsModal, requestGpsPermission, gpsPermission } = usePwa();
@@ -402,18 +403,36 @@ export default function LeafletMap() {
 
       const marker = L.marker([stop.lat, stop.lng], { icon: stopIcon }).addTo(markersGroup);
       
-      marker.bindPopup(`
-        <div style="font-family: inherit; min-width: 180px; padding: 4px;">
-          <div style="font-weight: 800; font-size: 13px; color: #0f172a;">${stop.name}</div>
-          <div style="font-size: 11px; color: #475569; margin-top: 2px;">
-            Type: <strong>${labelType}</strong>
-          </div>
-          <div style="font-size: 11px; color: #475569;">
-            Dwell Time: <strong>${stop.dwellMinutes} min</strong>
-          </div>
-          ${stop.notes ? `<div style="font-size: 10px; color: #64748b; margin-top: 4px; font-style: italic;">${stop.notes}</div>` : ''}
+      const stopPopupDiv = document.createElement('div');
+      stopPopupDiv.style.fontFamily = 'inherit';
+      stopPopupDiv.style.minWidth = '195px';
+      stopPopupDiv.style.padding = '4px';
+      stopPopupDiv.innerHTML = `
+        <div style="font-weight: 800; font-size: 13px; color: #0f172a;">${stop.name}</div>
+        <div style="font-size: 11px; color: #475569; margin-top: 2px;">
+          Type: <strong>${labelType}</strong>
         </div>
-      `);
+        <div style="font-size: 11px; color: #475569;">
+          Dwell Time: <strong>${stop.dwellMinutes} min</strong>
+        </div>
+        ${stop.notes ? `<div style="font-size: 10px; color: #64748b; margin-top: 4px; font-style: italic;">${stop.notes}</div>` : ''}
+        <button id="edit-stop-btn-${stop.id}" style="margin-top: 8px; width: 100%; background: #0f172a; color: #fbbf24; border: 1px solid #334155; border-radius: 8px; padding: 6px; font-size: 11px; font-weight: 700; cursor: pointer;">
+          ✏️ Edit / Categorise Stop
+        </button>
+      `;
+
+      marker.bindPopup(stopPopupDiv);
+
+      marker.on('popupopen', () => {
+        const editBtn = document.getElementById(`edit-stop-btn-${stop.id}`);
+        if (editBtn) {
+          editBtn.onclick = (ev) => {
+            ev.stopPropagation();
+            marker.closePopup();
+            setIsCategorisationWizardOpen(true);
+          };
+        }
+      });
     });
 
     currentRoute.hazards.forEach((hazard) => {
@@ -815,7 +834,17 @@ export default function LeafletMap() {
               </p>
             </div>
 
-            <div className="flex items-center space-x-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsCategorisationWizardOpen(true)}
+                className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-400 rounded-full text-xs font-bold flex items-center space-x-1.5 shadow-sm transition cursor-pointer"
+                title="Review, rename, or recategorise recorded stops and pins"
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                <span>Edit Stops ({currentRoute?.stops.length || 0})</span>
+              </button>
+
               <span className="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-bold flex items-center space-x-1">
                 <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
                 <span>RRA {currentRoute?.status?.toUpperCase()}</span>
@@ -864,7 +893,7 @@ export default function LeafletMap() {
             className={`${
               isFullscreen 
                 ? 'fixed inset-0 z-[9990] bg-slate-950 w-screen h-screen p-0 m-0 overflow-hidden' 
-                : 'bg-white p-3 rounded-2xl border border-slate-200 shadow-sm relative overflow-hidden'
+                : 'bg-white p-3 rounded-2xl border border-slate-200 shadow-sm relative isolate z-0 overflow-hidden'
             }`}
           >
 
