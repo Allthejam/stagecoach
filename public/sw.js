@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stagecoach-rra-v6';
+const CACHE_NAME = 'stagecoach-rra-v7';
 const PRECACHE_ASSETS = [
   '/',
   '/manifest.json',
@@ -39,12 +39,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // Do not intercept Firestore / Auth / Firebase API or external telemetry
-  if (
-    url.hostname.includes('googleapis.com') ||
-    url.hostname.includes('firebaseio.com') ||
-    url.hostname.includes('cloudfunctions.net')
-  ) {
+  // Do not intercept cross-origin requests (map tiles, Firebase, external APIs)
+  if (url.origin !== self.location.origin) {
     return;
   }
 

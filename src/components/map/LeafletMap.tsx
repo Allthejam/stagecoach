@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from 'react';
-import { useRouteContext, SCOTTISH_BASE_PRESETS, SurveyorBasePreset } from '@/context/RouteContext';
+import { useRouteContext } from '@/context/RouteContext';
 import { RouteStop, HazardObservation, StopType, GisToolMode } from '@/types/route';
 import { getRiskLevel } from '@/lib/calculations';
 import GisToolbar from './GisToolbar';
@@ -35,9 +35,6 @@ import {
   Crosshair,
   Locate,
   Compass,
-  ChevronDown,
-  Check,
-  Building2,
   Sparkles
 } from 'lucide-react';
 
@@ -70,8 +67,6 @@ export default function LeafletMap() {
     setUserGpsPosition,
     showToast,
     surveyStatus,
-    surveyorBaseLocation,
-    setSurveyorBaseLocation,
     cleanRouteCoordinates,
     isStartLocationModalOpen,
     setIsStartLocationModalOpen,
@@ -84,14 +79,13 @@ export default function LeafletMap() {
 
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
-  const [isBasePickerOpen, setIsBasePickerOpen] = useState(false);
 
   const mapWrapperRef = useRef<HTMLDivElement>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const polylineLayerRef = useRef<L.Polyline | null>(null);
   const markersGroupRef = useRef<L.LayerGroup | null>(null);
-  const gpsMarkerRef = useRef<L.CircleMarker | null>(null);
+  const gpsMarkerRef = useRef<any>(null);
   const accuracyCircleRef = useRef<L.Circle | null>(null);
   const gpsWatchIdRef = useRef<number | null>(null);
   const currentTileLayerRef = useRef<L.TileLayer | null>(null);
@@ -193,16 +187,26 @@ export default function LeafletMap() {
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current || !L) return;
 
-    const firstCoord = currentRoute?.pathCoordinates?.[0];
-    const validRouteStart: [number, number] | null = (Array.isArray(firstCoord) && firstCoord[0] >= 54.5)
-      ? [firstCoord[0], firstCoord[1]]
-      : null;
-
-    const initialCenter: [number, number] = validRouteStart || surveyorBaseLocation?.coords || [57.1950, -3.8290];
+    const firstPathPt = currentRoute?.pathCoordinates?.[0];
+    const validPathPt =
+      Array.isArray(firstPathPt) &&
+      firstPathPt.length >= 2 &&
+      Number.isFinite(firstPathPt[0]) &&
+      Number.isFinite(firstPathPt[1])
+        ? ([firstPathPt[0], firstPathPt[1]] as [number, number])
+        : null;
+    const validUserPt =
+      Array.isArray(userGpsPosition) &&
+      userGpsPosition.length >= 2 &&
+      Number.isFinite(userGpsPosition[0]) &&
+      Number.isFinite(userGpsPosition[1])
+        ? userGpsPosition
+        : null;
+    const initialCenter: [number, number] = validPathPt || validUserPt || [57.3295, -3.6062];
     
     const map = L.map(mapContainerRef.current, {
       center: initialCenter,
-      zoom: 12,
+      zoom: 13,
       zoomControl: false,
     });
 
@@ -217,9 +221,6 @@ export default function LeafletMap() {
     const tiles = L.tileLayer(tileUrl, {
       maxZoom: 19,
       attribution: '© Stagecoach GIS / OpenStreetMap',
-      noWrap: true,
-      keepBuffer: 4,
-      updateWhenIdle: false,
     }).addTo(map);
 
     currentTileLayerRef.current = tiles;
@@ -550,7 +551,10 @@ export default function LeafletMap() {
             accuracyCircleRef.current.setRadius(accuracy || 15);
           }
 
-          if (!gpsMarkerRef.current) {
+          if (!gpsMarkerRef.current || typeof (gpsMarkerRef.current as any).setStyle !== 'function') {
+            if (gpsMarkerRef.current && mapInstanceRef.current) {
+              mapInstanceRef.current.removeLayer(gpsMarkerRef.current);
+            }
             gpsMarkerRef.current = L.circleMarker(posCoord, {
               radius: 9,
               color: '#ffffff',
@@ -559,7 +563,14 @@ export default function LeafletMap() {
               fillOpacity: 0.95,
             }).addTo(mapInstanceRef.current);
           } else {
-            gpsMarkerRef.current.setLatLng(posCoord);
+            if (typeof gpsMarkerRef.current.setLatLng === 'function') {
+              gpsMarkerRef.current.setLatLng(posCoord);
+            }
+            if (typeof (gpsMarkerRef.current as any).setStyle === 'function') {
+              (gpsMarkerRef.current as any).setStyle({
+                fillColor: surveyStatus === 'paused' ? '#f59e0b' : surveyStatus === 'recording' ? '#10b981' : '#0284c7',
+              });
+            }
           }
         }
         showToast(`GPS Position Fixed (±${Math.round(accuracy || 5)}m accuracy)`);
@@ -593,11 +604,18 @@ export default function LeafletMap() {
               fillOpacity: 0.15,
             }).addTo(mapInstanceRef.current);
           } else {
-            accuracyCircleRef.current.setLatLng(posCoord);
-            accuracyCircleRef.current.setRadius(accuracy || 15);
+            if (typeof accuracyCircleRef.current.setLatLng === 'function') {
+              accuracyCircleRef.current.setLatLng(posCoord);
+            }
+            if (typeof accuracyCircleRef.current.setRadius === 'function') {
+              accuracyCircleRef.current.setRadius(accuracy || 15);
+            }
           }
 
-          if (!gpsMarkerRef.current) {
+          if (!gpsMarkerRef.current || typeof (gpsMarkerRef.current as any).setStyle !== 'function') {
+            if (gpsMarkerRef.current && mapInstanceRef.current) {
+              mapInstanceRef.current.removeLayer(gpsMarkerRef.current);
+            }
             gpsMarkerRef.current = L.circleMarker(posCoord, {
               radius: 9,
               color: '#ffffff',
@@ -606,10 +624,14 @@ export default function LeafletMap() {
               fillOpacity: 0.95,
             }).addTo(mapInstanceRef.current);
           } else {
-            gpsMarkerRef.current.setLatLng(posCoord);
-            gpsMarkerRef.current.setStyle({
-              fillColor: surveyStatus === 'paused' ? '#f59e0b' : surveyStatus === 'recording' ? '#10b981' : '#0284c7',
-            });
+            if (typeof gpsMarkerRef.current.setLatLng === 'function') {
+              gpsMarkerRef.current.setLatLng(posCoord);
+            }
+            if (typeof (gpsMarkerRef.current as any).setStyle === 'function') {
+              (gpsMarkerRef.current as any).setStyle({
+                fillColor: surveyStatus === 'paused' ? '#f59e0b' : surveyStatus === 'recording' ? '#10b981' : '#0284c7',
+              });
+            }
           }
         }
       },
@@ -664,19 +686,27 @@ export default function LeafletMap() {
       });
       gpsMarkerRef.current = L.marker(posCoord, { icon: pulseIcon }).addTo(mapInstanceRef.current) as any;
     } else {
-      if (!gpsMarkerRef.current || !('setLatLng' in gpsMarkerRef.current)) {
-        if (gpsMarkerRef.current) {
+      if (!gpsMarkerRef.current || typeof (gpsMarkerRef.current as any).setStyle !== 'function') {
+        if (gpsMarkerRef.current && mapInstanceRef.current) {
           mapInstanceRef.current.removeLayer(gpsMarkerRef.current);
+          gpsMarkerRef.current = null;
         }
         gpsMarkerRef.current = L.circleMarker(posCoord, {
           radius: 9,
           color: '#ffffff',
           weight: 3,
-          fillColor: '#0284c7',
+          fillColor: surveyStatus === 'paused' ? '#f59e0b' : surveyStatus === 'recording' ? '#10b981' : '#0284c7',
           fillOpacity: 0.95,
         }).addTo(mapInstanceRef.current);
       } else {
-        gpsMarkerRef.current.setLatLng(posCoord);
+        if (typeof gpsMarkerRef.current.setLatLng === 'function') {
+          gpsMarkerRef.current.setLatLng(posCoord);
+        }
+        if (typeof (gpsMarkerRef.current as any).setStyle === 'function') {
+          (gpsMarkerRef.current as any).setStyle({
+            fillColor: surveyStatus === 'paused' ? '#f59e0b' : surveyStatus === 'recording' ? '#10b981' : '#0284c7',
+          });
+        }
       }
     }
 
@@ -705,99 +735,46 @@ export default function LeafletMap() {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           const { latitude, longitude, accuracy } = pos.coords;
-          if (latitude >= 54.5) {
-            const coord: [number, number] = [latitude, longitude];
-            setUserGpsPosition(coord);
-            mapInstanceRef.current?.setView(coord, 16, { animate: true });
-            updateMapGpsMarker(coord, accuracy || 10, true);
-          } else {
-            const baseCoord = surveyorBaseLocation.coords;
-            setUserGpsPosition(baseCoord);
-            mapInstanceRef.current?.setView(baseCoord, 16, { animate: true });
-            updateMapGpsMarker(baseCoord, 15, true);
-          }
+          const coord: [number, number] = [latitude, longitude];
+          setUserGpsPosition(coord);
+          mapInstanceRef.current?.setView(coord, 16, { animate: true });
+          updateMapGpsMarker(coord, accuracy || 10, true);
         },
-        () => {
-          const baseCoord = surveyorBaseLocation.coords;
-          setUserGpsPosition(baseCoord);
-          mapInstanceRef.current?.setView(baseCoord, 16, { animate: true });
-          updateMapGpsMarker(baseCoord, 15, true);
+        (err) => {
+          console.warn('GPS fetch failed:', err);
         },
-        { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
       );
-    } else {
-      const baseCoord = surveyorBaseLocation.coords;
-      setUserGpsPosition(baseCoord);
-      mapInstanceRef.current.setView(baseCoord, 16, { animate: true });
-      updateMapGpsMarker(baseCoord, 15, true);
     }
   }, [isStartLocationModalOpen]);
 
-  const handleSelectBaseDepot = (preset: SurveyorBasePreset) => {
-    setSurveyorBaseLocation(preset);
-    setUserGpsPosition(preset.coords);
-    if (mapInstanceRef.current && L) {
-      mapInstanceRef.current.setView(preset.coords, 14, { animate: true });
-      updateMapGpsMarker(preset.coords, 10);
-    }
-    setIsBasePickerOpen(false);
-    showToast(`📍 Centered to ${preset.name}`);
-  };
-
   const handleLocateMe = async () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      const fallbackCoord = surveyorBaseLocation.coords;
-      setUserGpsPosition(fallbackCoord);
-      if (mapInstanceRef.current && L) {
-        mapInstanceRef.current.setView(fallbackCoord, 14, { animate: true });
-        updateMapGpsMarker(fallbackCoord, 15);
-      }
-      showToast(`📍 Centered to Scottish Highlands Base (${surveyorBaseLocation.name})`);
+      showToast('Geolocation is not supported by your browser.');
       return;
     }
 
     setIsLocating(true);
-    showToast('Locating your position...');
+    showToast('Acquiring live GPS position...');
 
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setIsLocating(false);
         const { latitude, longitude, accuracy } = pos.coords;
+        const posCoord: [number, number] = [latitude, longitude];
+        setUserGpsPosition(posCoord);
 
-        // Desktop Broadband IP Detection:
-        // Broadband ISPs route desktop PCs via England gateways (Bolton, Manchester, London ~lat < 55.0)
-        const isEnglandIp = latitude < 55.0;
-        const isDesktopCoarse = accuracy && accuracy > 2000;
-
-        if (isEnglandIp || isDesktopCoarse) {
-          const highlandCoord = surveyorBaseLocation.coords;
-          setUserGpsPosition(highlandCoord);
-          if (mapInstanceRef.current && L) {
-            mapInstanceRef.current.setView(highlandCoord, 14, { animate: true });
-            updateMapGpsMarker(highlandCoord, 15);
-          }
-          showToast(`🏴󠁧󠁢󠁳󠁣󠁴󠁿 Office PC broadband IP detected in England (${latitude.toFixed(2)}°N). Centered to your Scottish Highlands Base: ${surveyorBaseLocation.name}.`);
-        } else {
-          const posCoord: [number, number] = [latitude, longitude];
-          setUserGpsPosition(posCoord);
-          if (mapInstanceRef.current && L) {
-            mapInstanceRef.current.setView(posCoord, 16, { animate: true });
-            updateMapGpsMarker(posCoord, accuracy || 5);
-          }
-          showToast(`📍 Satellite GPS Locked: [${latitude.toFixed(4)}, ${longitude.toFixed(4)}] (±${Math.round(accuracy || 5)}m)`);
+        if (mapInstanceRef.current && L) {
+          mapInstanceRef.current.setView(posCoord, 16, { animate: true });
+          updateMapGpsMarker(posCoord, accuracy || 5);
         }
+        showToast(`📍 GPS Located: [${latitude.toFixed(4)}, ${longitude.toFixed(4)}] (±${Math.round(accuracy || 5)}m)`);
       },
       (err) => {
         setIsLocating(false);
-        const highlandCoord = surveyorBaseLocation.coords;
-        setUserGpsPosition(highlandCoord);
-        if (mapInstanceRef.current && L) {
-          mapInstanceRef.current.setView(highlandCoord, 14, { animate: true });
-          updateMapGpsMarker(highlandCoord, 15);
-        }
-        showToast(`Centered to ${surveyorBaseLocation.name} (GPS Signal Offline)`);
+        handleGpsError(err);
       },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
   };
 
@@ -875,281 +852,28 @@ export default function LeafletMap() {
           </div>
         </div>
 
-        {/* Live Survey Control HUD (Start / Pause / Resume / Stop) */}
+        {/* Live Survey Control HUD (Start / Pause / Resume / Cancel / Stop) */}
         <LiveSurveyControlBar />
 
-        {/* Main 2-Column GIS Workspace */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Full-Width Map Canvas */}
+        <div className="w-full space-y-3">
           
-          {/* LEFT COLUMN: GIS Toolboxes */}
-          <div className="lg:col-span-4 xl:col-span-3 space-y-4">
-            
-            {/* Box 1: GIS Drawing Tools */}
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <span className="text-xs font-black uppercase text-slate-500 tracking-wider">
-                  GIS Drawing Tools
-                </span>
-                <span className="text-[10px] bg-blue-100 text-stagecoach-blue font-bold px-2 py-0.5 rounded-full capitalize">
-                  {gisToolMode.replace('_', ' ')}
-                </span>
-              </div>
+          {/* The Outer Wrapper that seamlessly handles Fullscreen without unmounting the Map */}
+          <div 
+            ref={mapWrapperRef}
+            className={`${
+              isFullscreen 
+                ? 'fixed inset-0 z-[9990] bg-slate-950 w-screen h-screen p-0 m-0 overflow-hidden' 
+                : 'bg-white p-3 rounded-2xl border border-slate-200 shadow-sm relative overflow-hidden'
+            }`}
+          >
 
-              <div className="space-y-1 text-xs">
-                <button
-                  onClick={() => setGisToolMode('browse')}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl font-semibold transition ${
-                    gisToolMode === 'browse' ? 'bg-stagecoach-navy text-white shadow-sm' : 'hover:bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  <span className="flex items-center space-x-2">
-                    <MousePointer className="w-4 h-4" />
-                    <span>Select & Inspect</span>
-                  </span>
-                  <span className="text-[10px] opacity-75">Pan/Click</span>
-                </button>
-
-                <button
-                  onClick={() => setGisToolMode('draw_path')}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl font-semibold transition ${
-                    gisToolMode === 'draw_path' ? 'bg-stagecoach-navy text-white shadow-sm' : 'hover:bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  <span className="flex items-center space-x-2">
-                    <PenTool className="w-4 h-4 text-blue-600" />
-                    <span>Draw / Extend Route Path</span>
-                  </span>
-                  <span className="text-[10px] text-slate-400">Click Map</span>
-                </button>
-
-                <button
-                  onClick={() => setGisToolMode('drop_bus_stop')}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl font-semibold transition ${
-                    gisToolMode === 'drop_bus_stop' ? 'bg-stagecoach-navy text-white shadow-sm' : 'hover:bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  <span className="flex items-center space-x-2">
-                    <span className="text-base">🚏</span>
-                    <span>Drop Bus Stop (Permanent)</span>
-                  </span>
-                  <span className="text-[10px] text-slate-400">1 min dwell</span>
-                </button>
-
-                <button
-                  onClick={() => setGisToolMode('drop_popup_stop')}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl font-semibold transition ${
-                    gisToolMode === 'drop_popup_stop' ? 'bg-stagecoach-navy text-white shadow-sm' : 'hover:bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  <span className="flex items-center space-x-2">
-                    <span className="text-base">🚧</span>
-                    <span>Drop Pop-up Stop (Temp)</span>
-                  </span>
-                  <span className="text-[10px] text-slate-400">Diversion</span>
-                </button>
-
-                <button
-                  onClick={() => setGisToolMode('drop_junction')}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl font-semibold transition ${
-                    gisToolMode === 'drop_junction' ? 'bg-stagecoach-navy text-white shadow-sm' : 'hover:bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  <span className="flex items-center space-x-2">
-                    <span className="text-base">🚦</span>
-                    <span>Drop Critical Junction</span>
-                  </span>
-                  <span className="text-[10px] text-slate-400">Lights/Roundabout</span>
-                </button>
-
-                <button
-                  onClick={() => setGisToolMode('drop_roadworks')}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl font-semibold transition ${
-                    gisToolMode === 'drop_roadworks' ? 'bg-stagecoach-navy text-white shadow-sm' : 'hover:bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  <span className="flex items-center space-x-2">
-                    <span className="text-base">🏗️</span>
-                    <span>Drop Roadworks (2-3 Yrs)</span>
-                  </span>
-                  <span className="text-[10px] text-slate-400">Contraflow</span>
-                </button>
-
-                <button
-                  onClick={() => setGisToolMode('drop_hazard')}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl font-semibold transition ${
-                    gisToolMode === 'drop_hazard' ? 'bg-stagecoach-navy text-white shadow-sm' : 'hover:bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  <span className="flex items-center space-x-2">
-                    <AlertTriangle className="w-4 h-4 text-red-600" />
-                    <span>Pin Geotagged Hazard</span>
-                  </span>
-                  <span className="text-[10px] text-slate-400">Photo/5×5</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Box 2: Route Path Geometry Operations */}
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-2.5">
-              <span className="text-xs font-black uppercase text-slate-500 tracking-wider block border-b border-slate-100 pb-2">
-                Route Path Operations
-              </span>
-
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <button
-                  onClick={undoPathPoint}
-                  disabled={!currentRoute || currentRoute.pathCoordinates.length === 0}
-                  className="flex items-center justify-center space-x-1 p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 font-semibold text-slate-700 transition disabled:opacity-40"
-                >
-                  <Undo2 className="w-3.5 h-3.5 text-slate-600" />
-                  <span>Undo Point</span>
-                </button>
-
-                <button
-                  onClick={reversePath}
-                  disabled={!currentRoute || currentRoute.pathCoordinates.length < 2}
-                  className="flex items-center justify-center space-x-1 p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 font-semibold text-slate-700 transition disabled:opacity-40"
-                >
-                  <ArrowLeftRight className="w-3.5 h-3.5 text-slate-600" />
-                  <span>Reverse</span>
-                </button>
-
-                <button
-                  onClick={clearPath}
-                  disabled={!currentRoute || currentRoute.pathCoordinates.length === 0}
-                  className="flex items-center justify-center space-x-1 p-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 font-semibold text-amber-800 transition disabled:opacity-40"
-                >
-                  <Trash2 className="w-3.5 h-3.5 text-amber-600" />
-                  <span>Clear Path</span>
-                </button>
-
-                <button
-                  onClick={startOver}
-                  className="flex items-center justify-center space-x-1 p-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 font-semibold text-red-700 transition"
-                >
-                  <RotateCcw className="w-3.5 h-3.5 text-red-600" />
-                  <span>Start Over</span>
-                </button>
-
-                <button
-                  onClick={cleanRouteCoordinates}
-                  disabled={!currentRoute || currentRoute.pathCoordinates.length === 0}
-                  className="flex items-center justify-center space-x-1.5 p-2 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 font-semibold text-sky-800 transition disabled:opacity-40 col-span-2"
-                  title="Remove stray coordinates outside Scotland (e.g. Bolton/England IP jump)"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-sky-600" />
-                  <span>Sanitize Path (Highlands Only)</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Box 3: GIS Layer & View Controls */}
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-2.5">
-              <span className="text-xs font-black uppercase text-slate-500 tracking-wider block border-b border-slate-100 pb-2">
-                GIS Layer & View Controls
-              </span>
-
-              <div className="space-y-2 text-xs">
-                <button
-                  onClick={() => setTileLayer(tileLayer === 'osm' ? 'satellite' : 'osm')}
-                  className="w-full flex items-center justify-between p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 font-semibold text-slate-700 transition"
-                >
-                  <span className="flex items-center space-x-2">
-                    <Layers className="w-4 h-4 text-blue-600" />
-                    <span>{tileLayer === 'osm' ? 'Satellite Imagery' : 'Standard Streets'}</span>
-                  </span>
-                  <span className="text-[10px] text-blue-600 font-bold">Switch</span>
-                </button>
-
-                <button
-                  onClick={handleCenterMap}
-                  className="w-full flex items-center justify-between p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 font-semibold text-slate-700 transition"
-                >
-                  <span className="flex items-center space-x-2">
-                    <MapPin className="w-4 h-4 text-emerald-600" />
-                    <span>Center & Fit Route</span>
-                  </span>
-                  <span className="text-[10px] text-slate-400">Zoom</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Box 4: GPS Surveyor Deck */}
-            <div className="bg-slate-900 text-white rounded-2xl shadow-sm p-4 space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                <span className="text-xs font-black uppercase tracking-wider text-amber-400 flex items-center space-x-1.5">
-                  <Navigation className="w-4 h-4" />
-                  <span>GPS Surveyor Deck</span>
-                </span>
-                <div className="text-[10px] text-slate-400 font-medium">
-                  <span className={`inline-block w-2 h-2 rounded-full mr-1 ${isGpsTracking ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`}></span>
-                  {isGpsTracking ? 'Tracking Active' : 'Idle'}
-                </div>
-              </div>
-
-              <button
-                onClick={handleToggleGps}
-                className={`w-full flex items-center justify-center space-x-2 text-white font-bold text-xs py-2.5 rounded-xl shadow transition ${
-                  isGpsTracking ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-stagecoach-amber hover:bg-amber-600'
-                }`}
-              >
-                <Navigation className={`w-4 h-4 ${isGpsTracking ? 'animate-spin' : ''}`} />
-                <span>{isGpsTracking ? 'Stop Live GPS Survey' : 'Start Live GPS Survey'}</span>
-              </button>
-
-              <div className="flex items-center justify-between text-[11px] pt-1.5 border-t border-slate-800">
-                <span className="text-slate-400">☀️ Screen Stay-Awake:</span>
-                <span className={`font-bold ${isGpsTracking ? 'text-amber-400' : 'text-slate-500'}`}>
-                  {isGpsTracking ? 'ACTIVE (No Sleep)' : 'Standard'}
-                </span>
-              </div>
-            </div>
-
-          </div>
-
-          {/* RIGHT COLUMN: Leaflet Map Card */}
-          <div className="lg:col-span-8 xl:col-span-9 space-y-3">
-            
-            {/* The Outer Wrapper that seamlessly handles Fullscreen without unmounting the Map */}
-            <div 
-              ref={mapWrapperRef}
-              className={`${
-                isFullscreen 
-                  ? 'fixed inset-0 z-[9990] bg-slate-950 w-screen h-screen p-0 m-0 overflow-hidden' 
-                  : 'bg-white p-3 rounded-2xl border border-slate-200 shadow-sm relative overflow-hidden'
-              }`}
-            >
-              
-              {/* === CARD VIEW ONLY: TOP PROMPT STRIP === */}
-              {!isFullscreen && (
-                <div className="bg-slate-100 text-slate-700 text-xs px-3.5 py-2 rounded-xl mb-2.5 flex items-center justify-between border border-slate-200">
-                  <span className="font-semibold flex items-center space-x-2">
-                    <Info className="w-4 h-4 text-stagecoach-blue flex-shrink-0" />
-                    <span>
-                      {gisToolMode === 'browse' && 'Browse mode: Click any stop, waypoint, or hazard to inspect.'}
-                      {gisToolMode === 'draw_path' && 'Drawing mode: Click anywhere on the map to add route nodes.'}
-                      {gisToolMode === 'drop_bus_stop' && 'Click map to place a Permanent Bus Stop.'}
-                      {gisToolMode === 'drop_popup_stop' && 'Click map to place a Pop-up Temp Stop.'}
-                      {gisToolMode === 'drop_junction' && 'Click map to place a Critical Junction.'}
-                      {gisToolMode === 'drop_roadworks' && 'Click map to place 2-3 Year Roadworks.'}
-                      {gisToolMode === 'drop_hazard' && 'Click map to pin a Geotagged 5×5 Hazard.'}
-                    </span>
-                  </span>
-                  <button
-                    onClick={() => setGisToolMode('browse')}
-                    className="text-[11px] text-stagecoach-blue font-bold hover:underline cursor-pointer ml-2"
-                  >
-                    Reset
-                  </button>
-                </div>
-              )}
-
-              {/* === MAP CONTAINER VIEWPORT (100% Fullscreen via absolute inset-0) === */}
-              <div className={`${
-                isFullscreen 
-                  ? 'absolute inset-0 w-full h-full min-h-screen z-10' 
-                  : 'relative w-full h-[580px] sm:h-[620px] rounded-xl overflow-hidden border border-slate-200 shadow-inner'
-              }`}>
+            {/* === MAP CONTAINER VIEWPORT (100% Fullscreen via absolute inset-0) === */}
+            <div className={`${
+              isFullscreen 
+                ? 'absolute inset-0 w-full h-full min-h-screen z-10' 
+                : 'relative w-full h-[620px] sm:h-[700px] rounded-xl overflow-hidden border border-slate-200 shadow-inner'
+            }`}>
                 
                 {/* 1. TOP-LEFT HUD */}
                 {isFullscreen ? (
@@ -1187,47 +911,6 @@ export default function LeafletMap() {
                       <span>Fullscreen</span>
                     </button>
 
-                    {/* Highlands Base Depot Dropdown */}
-                    <div className="relative">
-                      <button
-                        onClick={() => setIsBasePickerOpen(!isBasePickerOpen)}
-                        className="bg-slate-900/90 hover:bg-slate-800 text-white px-3 py-1.5 rounded-xl shadow-xl border border-slate-700 text-xs font-bold flex items-center space-x-1.5 transition-all cursor-pointer backdrop-blur"
-                        title="Set Surveyor Base Depot (Aviemore / Scottish Highlands)"
-                      >
-                        <span className="text-sm">🏴󠁧󠁢󠁳󠁣󠁴󠁿</span>
-                        <span className="max-w-[130px] truncate">{surveyorBaseLocation.name.split(' ')[0]} Base</span>
-                        <ChevronDown className="w-3 h-3 text-slate-400" />
-                      </button>
-
-                      {isBasePickerOpen && (
-                        <div className="absolute top-full left-0 mt-1.5 z-[10020] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-2 w-64 space-y-1 animate-in fade-in zoom-in-95">
-                          <div className="text-[10px] font-black uppercase text-amber-400 px-2 py-1 tracking-wider border-b border-slate-800 flex items-center justify-between">
-                            <span>Surveyor Base Depot</span>
-                            <span>🏴󠁧󠁢󠁳󠁣󠁴󠁿 Highlands</span>
-                          </div>
-                          {SCOTTISH_BASE_PRESETS.map((preset) => {
-                            const isSelected = surveyorBaseLocation.name === preset.name;
-                            return (
-                              <button
-                                key={preset.name}
-                                type="button"
-                                onClick={() => handleSelectBaseDepot(preset)}
-                                className={`w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex items-center justify-between transition ${
-                                  isSelected ? 'bg-stagecoach-blue text-white font-bold' : 'text-slate-300 hover:bg-slate-800'
-                                }`}
-                              >
-                                <div className="truncate">
-                                  <div className="font-bold">{preset.name}</div>
-                                  <div className="text-[9px] opacity-70 font-mono">[{preset.coords[0].toFixed(2)}, {preset.coords[1].toFixed(2)}]</div>
-                                </div>
-                                {isSelected && <Check className="w-3.5 h-3.5 text-amber-400 shrink-0 ml-1" />}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-
                     <button
                       onClick={handleLocateMe}
                       disabled={isLocating}
@@ -1252,54 +935,31 @@ export default function LeafletMap() {
                       <Crosshair className={`w-3.5 h-3.5 ${isAutoCenterMap ? 'text-emerald-400 animate-pulse' : 'text-slate-500'}`} />
                       <span>Follow: {isAutoCenterMap ? 'ON' : 'OFF'}</span>
                     </button>
+
+                    <button
+                      onClick={handleCenterMap}
+                      className="bg-slate-900/90 hover:bg-slate-800 text-white px-3 py-1.5 rounded-xl shadow-xl border border-slate-700 text-xs font-bold flex items-center space-x-1.5 transition-all cursor-pointer backdrop-blur"
+                      title="Center & Fit Route"
+                    >
+                      <MapPin className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Fit Route</span>
+                    </button>
+
+                    <button
+                      onClick={() => setTileLayer(tileLayer === 'osm' ? 'satellite' : 'osm')}
+                      className="bg-slate-900/90 hover:bg-slate-800 text-white px-3 py-1.5 rounded-xl shadow-xl border border-slate-700 text-xs font-bold flex items-center space-x-1.5 transition-all cursor-pointer backdrop-blur"
+                      title="Toggle Satellite Imagery / Standard Streets"
+                    >
+                      <Layers className="w-3.5 h-3.5 text-blue-400" />
+                      <span>{tileLayer === 'osm' ? 'Satellite' : 'Streets'}</span>
+                    </button>
                   </div>
                 )}
 
                 {/* 2. TOP-RIGHT CONTROLS */}
                 {isFullscreen ? (
-                  /* Fullscreen Top-Right Control Bar (Highlands Base + Locate + Follow + Exit Fullscreen) */
+                  /* Fullscreen Top-Right Control Bar (Locate + Follow + Exit Fullscreen) */
                   <div className="absolute top-4 right-4 z-[1000] flex items-center space-x-2">
-                    {/* Fullscreen Highlands Base Dropdown */}
-                    <div className="relative">
-                      <button
-                        onClick={() => setIsBasePickerOpen(!isBasePickerOpen)}
-                        className="bg-slate-900/90 backdrop-blur-md hover:bg-slate-800 text-white px-3.5 py-2 rounded-2xl shadow-xl border border-slate-700/80 text-xs font-bold flex items-center space-x-1.5 transition-all cursor-pointer"
-                        title="Set Surveyor Base Depot"
-                      >
-                        <span className="text-sm">🏴󠁧󠁢󠁳󠁣󠁴󠁿</span>
-                        <span className="hidden sm:inline">{surveyorBaseLocation.name.split(' ')[0]}</span>
-                        <ChevronDown className="w-3 h-3 text-slate-400" />
-                      </button>
-
-                      {isBasePickerOpen && (
-                        <div className="absolute top-full right-0 mt-1.5 z-[10020] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-2 w-64 space-y-1 animate-in fade-in zoom-in-95">
-                          <div className="text-[10px] font-black uppercase text-amber-400 px-2 py-1 tracking-wider border-b border-slate-800 flex items-center justify-between">
-                            <span>Surveyor Base Depot</span>
-                            <span>🏴󠁧󠁢󠁳󠁣󠁴󠁿 Highlands</span>
-                          </div>
-                          {SCOTTISH_BASE_PRESETS.map((preset) => {
-                            const isSelected = surveyorBaseLocation.name === preset.name;
-                            return (
-                              <button
-                                key={preset.name}
-                                type="button"
-                                onClick={() => handleSelectBaseDepot(preset)}
-                                className={`w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex items-center justify-between transition ${
-                                  isSelected ? 'bg-stagecoach-blue text-white font-bold' : 'text-slate-300 hover:bg-slate-800'
-                                }`}
-                              >
-                                <div className="truncate">
-                                  <div className="font-bold">{preset.name}</div>
-                                  <div className="text-[9px] opacity-70 font-mono">[{preset.coords[0].toFixed(2)}, {preset.coords[1].toFixed(2)}]</div>
-                                </div>
-                                {isSelected && <Check className="w-3.5 h-3.5 text-amber-400 shrink-0 ml-1" />}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-
                     <button
                       onClick={handleLocateMe}
                       disabled={isLocating}
@@ -1484,7 +1144,7 @@ export default function LeafletMap() {
                 {/* THE MAP ELEMENT (Continuously Mounted in DOM - 100% Size) */}
                 <div
                   ref={mapContainerRef}
-                  className="w-full h-full min-h-[300px] bg-slate-950"
+                  className="w-full h-full min-h-[300px] bg-slate-200"
                 />
               </div>
 
@@ -1507,8 +1167,6 @@ export default function LeafletMap() {
 
             </div>
           </div>
-
-        </div>
 
       </div>
 

@@ -248,6 +248,10 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       return { success: true };
     } catch (err: any) {
       console.warn('Camera permission error:', err);
+      if (err?.name === 'NotFoundError' || err?.name === 'DevicesNotFoundError') {
+        setCameraPermission('unsupported');
+        return { success: false, error: 'No camera detected on this device. You can still upload photos from storage.' };
+      }
       setCameraPermission('denied');
       return { success: false, error: err?.message || 'Camera permission denied' };
     }

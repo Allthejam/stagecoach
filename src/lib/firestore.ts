@@ -11,6 +11,99 @@ import { initialMockRoutes } from './mockData';
 
 const LOCAL_STORAGE_KEY = 'stagecoach_rra_live_v4';
 
+function stripUndefined<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefined(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(value as Record<string, any>)) {
+      if (v !== undefined) {
+        out[k] = stripUndefined(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
+function serializeRouteForFirestore(route: RouteAssessment): Record<string, any> {
+  const pathPoints = (route.pathCoordinates || []).map((pt) =>
+    Array.isArray(pt) ? { lat: pt[0], lng: pt[1] } : pt
+  );
+
+  const serializedTelemetry = route.surveyTelemetry
+    ? {
+        ...route.surveyTelemetry,
+        pauseLogs: (route.surveyTelemetry.pauseLogs || []).map((log) => ({
+          ...log,
+          coordinates: Array.isArray(log.coordinates)
+            ? { lat: log.coordinates[0], lng: log.coordinates[1] }
+            : log.coordinates,
+        })),
+      }
+    : undefined;
+
+  return stripUndefined({
+    ...route,
+    pathCoordinates: pathPoints,
+    surveyTelemetry: serializedTelemetry,
+  });
+}
+
+function deserializeRouteFromFirestore(raw: any): RouteAssessment {
+  const rawPath = Array.isArray(raw?.pathCoordinates) ? raw.pathCoordinates : [];
+  const pathCoordinates: [number, number][] = rawPath
+    .map((pt: any) => {
+      if (Array.isArray(pt) && pt.length >= 2) return [Number(pt[0]), Number(pt[1])] as [number, number];
+      if (pt && typeof pt.lat === 'number' && typeof pt.lng === 'number') {
+        return [pt.lat, pt.lng] as [number, number];
+      }
+      return null;
+    })
+    .filter((pt: [number, number] | null): pt is [number, number] =>
+      pt !== null && Number.isFinite(pt[0]) && Number.isFinite(pt[1])
+    );
+
+  let surveyTelemetry = raw?.surveyTelemetry;
+  if (surveyTelemetry && Array.isArray(surveyTelemetry.pauseLogs)) {
+    surveyTelemetry = {
+      ...surveyTelemetry,
+      pauseLogs: surveyTelemetry.pauseLogs.map((log: any) => {
+        let coords = log.coordinates;
+        if (coords && !Array.isArray(coords) && typeof coords.lat === 'number' && typeof coords.lng === 'number') {
+          coords = [coords.lat, coords.lng] as [number, number];
+        }
+        return { ...log, coordinates: coords };
+      }),
+    };
+  }
+
+  return {
+    ...raw,
+    pathCoordinates,
+    stops: Array.isArray(raw?.stops) ? raw.stops : [],
+    hazards: Array.isArray(raw?.hazards) ? raw.hazards : [],
+    surveyTelemetry,
+  } as RouteAssessment;
+}
+
+function readLocalRoutes(): RouteAssessment[] {
+  if (typeof window === 'undefined') return initialMockRoutes;
+  try {
+    const localData = localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (localData !== null) {
+      const parsed = JSON.parse(localData);
+      if (Array.isArray(parsed)) {
+        return parsed.map(deserializeRouteFromFirestore);
+      }
+    }
+  } catch (e) {
+    console.error('Error loading routes from LocalStorage:', e);
+  }
+  return [];
+}
+
 /**
  * Get all routes (from Firestore if configured, or LocalStorage)
  */
@@ -23,8 +116,11 @@ export async function getAllRoutes(): Promise<RouteAssessment[]> {
       if (!querySnapshot.empty) {
         const routes: RouteAssessment[] = [];
         querySnapshot.forEach((docSnap) => {
-          routes.push(docSnap.data() as RouteAssessment);
+          routes.push(deserializeRouteFromFirestore(docSnap.data()));
         });
+        try {
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(routes));
+        } catch {}
         return routes;
       }
     } catch (err) {
@@ -33,17 +129,15 @@ export async function getAllRoutes(): Promise<RouteAssessment[]> {
   }
 
   // LocalStorage fallback
-  try {
-    const localData = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (localData !== null) {
-      return JSON.parse(localData);
-    }
-  } catch (e) {
-    console.error('Error loading routes from LocalStorage:', e);
+  const localRoutes = readLocalRoutes();
+  if (localRoutes.length > 0) {
+    return localRoutes;
   }
 
   // Initial clean slate
-  localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(initialMockRoutes));
+  try {
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(initialMockRoutes));
+  } catch {}
   return initialMockRoutes;
 }
 
@@ -54,7 +148,7 @@ export async function saveRoute(route: RouteAssessment): Promise<void> {
   // Update LocalStorage first for instant UI response and offline safety
   if (typeof window !== 'undefined') {
     try {
-      const currentRoutes = await getAllRoutes();
+      const currentRoutes = readLocalRoutes();
       const existingIdx = currentRoutes.findIndex((r) => r.id === route.id);
       let updatedRoutes: RouteAssessment[];
       if (existingIdx >= 0) {
@@ -69,10 +163,11 @@ export async function saveRoute(route: RouteAssessment): Promise<void> {
     }
   }
 
-  // Sync to Cloud Firestore if configured
+  // Sync to Cloud Firestore if configured (serialized to avoid nested arrays)
   if (isFirebaseConfigured && db) {
     try {
-      await setDoc(doc(db, 'routes', route.id), route, { merge: true });
+      const firestorePayload = serializeRouteForFirestore(route);
+      await setDoc(doc(db, 'routes', route.id), firestorePayload, { merge: true });
     } catch (err) {
       console.warn('Firestore sync failed, saved locally only', err);
     }
@@ -85,7 +180,7 @@ export async function saveRoute(route: RouteAssessment): Promise<void> {
 export async function deleteRoute(routeId: string): Promise<void> {
   if (typeof window !== 'undefined') {
     try {
-      const currentRoutes = await getAllRoutes();
+      const currentRoutes = readLocalRoutes();
       const filtered = currentRoutes.filter((r) => r.id !== routeId);
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(filtered));
     } catch (e) {

@@ -15,36 +15,44 @@ import {
   TrainTrack
 } from 'lucide-react';
 
-const PAUSE_REASONS: { reason: SurveyPauseReason; icon: React.ReactNode; desc: string; color: string }[] = [
+const PAUSE_REASONS: { reason: SurveyPauseReason; icon: React.ReactNode; desc: string; color: string; badge?: string }[] = [
   { 
     reason: 'Hazard Site Inspection', 
     icon: <AlertTriangle className="w-4 h-4" />, 
-    desc: 'Stopped in layby to photograph / measure bridge, canopy or turning hazard',
-    color: 'bg-red-500/10 text-red-400 border-red-500/30'
+    desc: 'Stopped in layby / safe spot to photograph & document road hazard',
+    color: 'bg-red-500/10 text-red-400 border-red-500/30',
+    badge: '📸 Risk Form'
+  },
+  { 
+    reason: 'Comfort Break / Toilet', 
+    icon: <Coffee className="w-4 h-4" />, 
+    desc: 'Personal break, toilet stop, or surveyor refreshment',
+    color: 'bg-blue-500/10 text-blue-400 border-blue-500/30',
+    badge: '⏸ Quick Break'
+  },
+  { 
+    reason: 'Driver Rest / Dwell Hold', 
+    icon: <Clock className="w-4 h-4" />, 
+    desc: 'Meal relief, depot shift change, or scheduled layover',
+    color: 'bg-sky-500/10 text-sky-400 border-sky-500/30'
+  },
+  { 
+    reason: 'Traffic Congestion / Bottleneck', 
+    icon: <Truck className="w-4 h-4" />, 
+    desc: 'Severe external gridlock, traffic jam, or junction hold',
+    color: 'bg-purple-500/10 text-purple-400 border-purple-500/30'
+  },
+  { 
+    reason: 'Roadworks / Temporary Diversion', 
+    icon: <Construction className="w-4 h-4" />, 
+    desc: 'Temporary traffic signals or utility diversion hold',
+    color: 'bg-orange-500/10 text-orange-400 border-orange-500/30'
   },
   { 
     reason: 'Railway Level Crossing', 
     icon: <Clock className="w-4 h-4" />, 
     desc: 'Held at barrier / railway crossing (non-timetable delay)',
     color: 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-  },
-  { 
-    reason: 'Roadworks / Temporary Diversion', 
-    icon: <Construction className="w-4 h-4" />, 
-    desc: 'Temporary traffic signals or utility diversion inspection',
-    color: 'bg-orange-500/10 text-orange-400 border-orange-500/30'
-  },
-  { 
-    reason: 'Traffic Congestion / Bottleneck', 
-    icon: <Truck className="w-4 h-4" />, 
-    desc: 'Severe external gridlock or road blockage',
-    color: 'bg-purple-500/10 text-purple-400 border-purple-500/30'
-  },
-  { 
-    reason: 'Driver Rest / Dwell Hold', 
-    icon: <Coffee className="w-4 h-4" />, 
-    desc: 'Meal relief, depot shift change, or scheduled layover',
-    color: 'bg-blue-500/10 text-blue-400 border-blue-500/30'
   },
   { 
     reason: 'Depot Operations Consult', 
@@ -120,9 +128,16 @@ export default function SurveyPauseModal() {
                   <div className={`p-2 rounded-xl border shrink-0 mt-0.5 ${item.color}`}>
                     {item.icon}
                   </div>
-                  <div className="flex-1 min-w-0">
+                    <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-xs text-white">{item.reason}</span>
+                      <div className="flex items-center space-x-2">
+                        <span className="font-bold text-xs text-white">{item.reason}</span>
+                        {item.badge && (
+                          <span className="text-[9px] px-1.5 py-0.5 rounded font-extrabold bg-slate-800 text-slate-300 border border-slate-700">
+                            {item.badge}
+                          </span>
+                        )}
+                      </div>
                       {isSelected && (
                         <span className="w-4 h-4 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center text-[10px] font-black">
                           ✓
@@ -141,49 +156,61 @@ export default function SurveyPauseModal() {
           {/* Optional Note */}
           <div className="pt-2">
             <label className="block text-xs font-semibold text-slate-300 mb-1">
-              Additional Details / Location (Optional)
+              Additional Details / Location Note (Optional)
             </label>
             <input
               type="text"
               value={customNote}
               onChange={(e) => setCustomNote(e.target.value)}
-              placeholder="e.g. Measuring tree arch at Milepost 4.2"
+              placeholder="e.g. Comfort break at services / layby near Milepost 4"
               className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
             />
           </div>
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 bg-slate-950 border-t border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+        <div className="p-4 bg-slate-950 border-t border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+          
           <button
             type="button"
-            onClick={() => {
-              handleConfirmPause();
-              setIsSetRiskModalOpen(true);
-            }}
-            className="px-4 py-2.5 bg-red-600 hover:bg-red-500 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center space-x-1.5 cursor-pointer"
-            title="Pause and immediately document a hazard with camera photos"
+            onClick={() => setIsPauseModalOpen(false)}
+            className="px-3.5 py-2.5 text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 rounded-xl transition cursor-pointer text-center"
           >
-            <AlertTriangle className="w-4 h-4 text-white" />
-            <span>📸 Pause & Set Risk</span>
+            Cancel (Keep Driving)
           </button>
 
           <div className="flex items-center space-x-2 justify-end">
-            <button
-              type="button"
-              onClick={() => setIsPauseModalOpen(false)}
-              className="px-3.5 py-2 text-xs font-semibold text-slate-400 hover:text-white"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleConfirmPause}
-              className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-lg transition flex items-center space-x-1.5 cursor-pointer"
-            >
-              <PauseCircle className="w-4 h-4" />
-              <span>Confirm Pause</span>
-            </button>
+            {selectedReason === 'Hazard Site Inspection' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={handleConfirmPause}
+                  className="px-3.5 py-2.5 text-xs font-bold text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-xl transition cursor-pointer"
+                >
+                  Just Pause
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleConfirmPause();
+                    setIsSetRiskModalOpen(true);
+                  }}
+                  className="px-4 py-2.5 bg-red-600 hover:bg-red-500 text-white font-black text-xs rounded-xl shadow-lg transition flex items-center space-x-1.5 cursor-pointer"
+                >
+                  <AlertTriangle className="w-4 h-4 text-white" />
+                  <span>📸 Pause & Add Risk</span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={handleConfirmPause}
+                className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-lg transition flex items-center space-x-1.5 cursor-pointer"
+              >
+                <PauseCircle className="w-4 h-4" />
+                <span>Pause Survey ({selectedReason === 'Comfort Break / Toilet' ? 'Comfort Break' : 'Hold'})</span>
+              </button>
+            )}
           </div>
         </div>
 

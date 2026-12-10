@@ -85,6 +85,7 @@ export type SurveyStatus = 'idle' | 'recording' | 'paused' | 'completed';
 
 export type SurveyPauseReason = 
   | 'Hazard Site Inspection'
+  | 'Comfort Break / Toilet'
   | 'Railway Level Crossing'
   | 'Roadworks / Temporary Diversion'
   | 'Traffic Congestion / Bottleneck'

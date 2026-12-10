@@ -146,7 +146,7 @@ export default function MobileGisSheet({ onCenterMap, onToggleGps }: MobileGisSh
               {surveyStatus === 'recording'
                 ? 'Survey: REC'
                 : surveyStatus === 'paused'
-                ? 'Survey: PAUSED'
+                ? '▶ Continue'
                 : 'Live GPS'}
             </span>
           </button>

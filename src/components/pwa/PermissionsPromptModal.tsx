@@ -59,7 +59,7 @@ export default function PermissionsPromptModal() {
   const isNotifGranted = notificationPermission === 'granted';
 
   return (
-    <div className="fixed inset-0 z-[10010] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[10030] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
       <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
         
         {/* Header */}
@@ -169,7 +169,7 @@ export default function PermissionsPromptModal() {
               <button
                 type="button"
                 onClick={async () => {
-                  const res = await usePwa().requestCameraPermission();
+                  const res = await requestCameraPermission();
                   if (!res.success && res.error) setFeedbackMsg(res.error);
                 }}
                 className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow transition shrink-0 cursor-pointer"

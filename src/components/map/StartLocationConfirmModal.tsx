@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { useRouteContext, SurveyorBasePreset } from '@/context/RouteContext';
+import { useRouteContext } from '@/context/RouteContext';
 import { usePwa } from '@/context/PwaContext';
 import { 
   Navigation, 
@@ -16,7 +16,6 @@ export default function StartLocationConfirmModal() {
     setIsStartLocationModalOpen,
     confirmAndStartLiveSurvey,
     userGpsPosition,
-    surveyorBaseLocation,
     currentRoute,
     showToast
   } = useRouteContext();
@@ -32,8 +31,6 @@ export default function StartLocationConfirmModal() {
       setActiveCoords(userGpsPosition);
     } else if (currentRoute?.pathCoordinates && currentRoute.pathCoordinates.length > 0) {
       setActiveCoords(currentRoute.pathCoordinates[0]);
-    } else {
-      setActiveCoords(surveyorBaseLocation?.coords || [57.1950, -3.8290]);
     }
 
     if (currentRoute?.stops && currentRoute.stops.length > 0) {
@@ -42,20 +39,18 @@ export default function StartLocationConfirmModal() {
       setLocationName(currentRoute ? `Line ${currentRoute.routeNumber} Start` : 'Route Starting Point');
     }
 
-    // Ping device GPS
+    // Ping device GPS for latest high-accuracy position
     if (typeof navigator !== 'undefined' && navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           const { latitude, longitude } = pos.coords;
-          if (latitude >= 54.5) {
-            setActiveCoords([latitude, longitude]);
-          }
+          setActiveCoords([latitude, longitude]);
         },
         () => {},
         { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
       );
     }
-  }, [isStartLocationModalOpen, userGpsPosition, currentRoute, surveyorBaseLocation]);
+  }, [isStartLocationModalOpen, userGpsPosition, currentRoute]);
 
   const handleConfirm = () => {
     confirmAndStartLiveSurvey(activeCoords, locationName || 'Route Starting Point');

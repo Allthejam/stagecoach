@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React from 'react';
 import { useRouteContext } from '@/context/RouteContext';
@@ -10,7 +10,7 @@ export default function ConfirmModal() {
   if (!confirmModal.isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[10050] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
       <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200 text-center transform animate-in zoom-in-95 duration-200">
         
         {/* Warning Icon Banner */}
@@ -43,8 +43,15 @@ export default function ConfirmModal() {
           <button
             type="button"
             onClick={() => {
-              confirmModal.onConfirm();
-              hideConfirmModal();
+              try {
+                if (typeof confirmModal.onConfirm === 'function') {
+                  confirmModal.onConfirm();
+                }
+              } catch (err) {
+                console.error('Error executing confirm modal action:', err);
+              } finally {
+                hideConfirmModal();
+              }
             }}
             className={`w-1/2 py-2.5 px-4 text-white text-sm font-bold rounded-xl shadow-lg transition-colors ${
               confirmModal.isDestructive

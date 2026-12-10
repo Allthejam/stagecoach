@@ -40,21 +40,6 @@ export interface ConfirmModalState {
   onConfirm: () => void;
 }
 
-export interface SurveyorBasePreset {
-  name: string;
-  region: string;
-  coords: [number, number];
-}
-
-export const SCOTTISH_BASE_PRESETS: SurveyorBasePreset[] = [
-  { name: 'Aviemore Depot (Highlands)', region: 'Highlands & Islands', coords: [57.1950, -3.8290] },
-  { name: 'Inverness Bus Station Stance 1', region: 'Highlands & Islands', coords: [57.4810, -4.2247] },
-  { name: 'Fort William Depot (Highlands)', region: 'Highlands & Islands', coords: [56.8198, -5.1052] },
-  { name: 'Perth Depot (East Scotland)', region: 'East Scotland', coords: [56.3950, -3.4308] },
-  { name: 'Aberdeen Guild Street', region: 'North Scotland', coords: [57.1436, -2.0982] },
-  { name: 'Glasgow Buchanan Bus Stn', region: 'West Scotland', coords: [55.8642, -4.2505] },
-];
-
 interface RouteContextType {
   routes: RouteAssessment[];
   filteredRoutes: RouteAssessment[];
@@ -65,14 +50,11 @@ interface RouteContextType {
   gisToolMode: GisToolMode;
   setGisToolMode: (mode: GisToolMode) => void;
   selectRoute: (id: string) => void;
-  
-  // Surveyor Base Depot (Desktop PC Geolocation Anchor)
-  surveyorBaseLocation: SurveyorBasePreset;
-  setSurveyorBaseLocation: (base: SurveyorBasePreset) => void;
   cleanRouteCoordinates: () => void;
   
   // Live Survey Engine (Start, Pause, Resume, Stop)
   surveyStatus: SurveyStatus;
+  hasVehicleStartedMoving: boolean;
   surveyElapsedSeconds: number;
   surveyActiveSeconds: number;
   surveyPausedSeconds: number;
@@ -101,6 +83,7 @@ interface RouteContextType {
   pauseLiveSurvey: (reason?: SurveyPauseReason | string) => void;
   resumeLiveSurvey: () => void;
   stopLiveSurvey: () => void;
+  cancelAndResetLiveSurvey: () => void;
   resetLiveSurvey: () => void;
   quickSaveRiskHazard: (data: {
     title?: string;
@@ -196,6 +179,7 @@ export function RouteProvider({ children }: { children: ReactNode }) {
   
   // Live Survey Telemetry States
   const [surveyStatus, setSurveyStatus] = useState<SurveyStatus>('idle');
+  const [hasVehicleStartedMoving, setHasVehicleStartedMoving] = useState<boolean>(false);
   const [surveyElapsedSeconds, setSurveyElapsedSeconds] = useState<number>(0);
   const [surveyActiveSeconds, setSurveyActiveSeconds] = useState<number>(0);
   const [surveyPausedSeconds, setSurveyPausedSeconds] = useState<number>(0);
@@ -213,58 +197,48 @@ export function RouteProvider({ children }: { children: ReactNode }) {
   const [isStartLocationModalOpen, setIsStartLocationModalOpen] = useState(false);
   const [isAutoCenterMap, setIsAutoCenterMap] = useState(true);
 
-  // Surveyor Base Depot (Aviemore / Highlands default for Desktop PC Geolocation)
-  const [surveyorBaseLocation, setSurveyorBaseLocationState] = useState<SurveyorBasePreset>(SCOTTISH_BASE_PRESETS[0]);
-
-  useEffect(() => {
-    try {
-      if (typeof window !== 'undefined') {
-        const saved = localStorage.getItem('stagecoach_surveyor_base');
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed && parsed.coords && Array.isArray(parsed.coords)) {
-            setSurveyorBaseLocationState(parsed);
-          }
-        }
-      }
-    } catch (e) {}
-  }, []);
-
-  const setSurveyorBaseLocation = (preset: SurveyorBasePreset) => {
-    setSurveyorBaseLocationState(preset);
-    try {
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('stagecoach_surveyor_base', JSON.stringify(preset));
-      }
-    } catch (e) {}
-    showToast(`Surveyor Base set to ${preset.name}`);
-  };
-
   const currentPauseLogRef = useRef<SurveyPauseLog | null>(null);
   const lastRecordedCoordRef = useRef<[number, number] | null>(null);
+  const initialStartCoordRef = useRef<[number, number] | null>(null);
+  const hasVehicleStartedMovingRef = useRef<boolean>(false);
+  const initialRoutePathBeforeSurveyRef = useRef<[number, number][] | null>(null);
+  const currentRouteIdRef = useRef<string>(currentRouteId);
+  const surveyStatusRef = useRef<SurveyStatus>(surveyStatus);
+  const surveyAverageSpeedKphRef = useRef<number>(surveyAverageSpeedKph);
 
-  // Live Survey Timer Interval
+  useEffect(() => {
+    currentRouteIdRef.current = currentRouteId;
+  }, [currentRouteId]);
+
+  useEffect(() => {
+    surveyStatusRef.current = surveyStatus;
+  }, [surveyStatus]);
+
+  useEffect(() => {
+    surveyAverageSpeedKphRef.current = surveyAverageSpeedKph;
+  }, [surveyAverageSpeedKph]);
+
+  // Live Survey Timer Interval (Runs ONLY while actively recording; COMPLETELY frozen when paused or idle)
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null;
     if (surveyStatus === 'recording') {
       interval = setInterval(() => {
         setSurveyElapsedSeconds((prev) => prev + 1);
-        setSurveyActiveSeconds((prev) => {
-          const nextActive = prev + 1;
-          if (nextActive > 3 && surveyDistanceKm > 0) {
-            const { speedKph, speedMph } = calculateTrueAverageSpeed(surveyDistanceKm, nextActive);
-            setSurveyAverageSpeedKph(speedKph);
-            setSurveyAverageSpeedMph(speedMph);
-          }
-          return nextActive;
-        });
-      }, 1000);
-    } else if (surveyStatus === 'paused') {
-      interval = setInterval(() => {
-        setSurveyElapsedSeconds((prev) => prev + 1);
-        setSurveyPausedSeconds((prev) => prev + 1);
+        // Drive time only starts accumulating when the vehicle actually departs / starts moving from the stance
+        if (hasVehicleStartedMovingRef.current) {
+          setSurveyActiveSeconds((prev) => {
+            const nextActive = prev + 1;
+            if (nextActive > 3 && surveyDistanceKm > 0) {
+              const { speedKph, speedMph } = calculateTrueAverageSpeed(surveyDistanceKm, nextActive);
+              setSurveyAverageSpeedKph(speedKph);
+              setSurveyAverageSpeedMph(speedMph);
+            }
+            return nextActive;
+          });
+        }
       }, 1000);
     }
+    // When paused or idle, NO interval runs at all - all timers are completely frozen
     return () => {
       if (interval) clearInterval(interval);
     };
@@ -400,21 +374,27 @@ export function RouteProvider({ children }: { children: ReactNode }) {
   };
 
   const updateCurrentRoute = (updater: (prev: RouteAssessment) => RouteAssessment) => {
-    if (!currentRoute) return;
-    const updated = updater(currentRoute);
-    
-    const distanceKm = calculateTotalRouteDistanceKm(updated.pathCoordinates);
-    const estTime = calculateEstimatedRunningTime(distanceKm, updated.stops, updated.averageSpeedKph || 22);
-    
-    const finalized: RouteAssessment = {
-      ...updated,
-      totalDistanceKm: distanceKm,
-      estimatedRunningTimeMin: estTime,
-      updatedAt: new Date().toISOString(),
-    };
+    const activeId = currentRouteIdRef.current || currentRoute?.id;
+    if (!activeId) return;
 
-    setRoutes((prev) => prev.map((r) => (r.id === finalized.id ? finalized : r)));
-    saveRoute(finalized);
+    setRoutes((prevRoutes) =>
+      prevRoutes.map((r) => {
+        if (r.id !== activeId) return r;
+        const updated = updater(r);
+        const distanceKm = calculateTotalRouteDistanceKm(updated.pathCoordinates);
+        const estTime = calculateEstimatedRunningTime(distanceKm, updated.stops, updated.averageSpeedKph || 22);
+
+        const finalized: RouteAssessment = {
+          ...updated,
+          totalDistanceKm: distanceKm,
+          estimatedRunningTimeMin: estTime,
+          updatedAt: new Date().toISOString(),
+        };
+
+        saveRoute(finalized);
+        return finalized;
+      })
+    );
   };
 
   const saveCurrentRoute = async () => {
@@ -599,6 +579,13 @@ export function RouteProvider({ children }: { children: ReactNode }) {
   const confirmAndStartLiveSurvey = (startCoords: [number, number], startLocationName?: string) => {
     setUserGpsPosition(startCoords);
     lastRecordedCoordRef.current = startCoords;
+    initialStartCoordRef.current = startCoords;
+    initialRoutePathBeforeSurveyRef.current = currentRoute ? [...currentRoute.pathCoordinates] : [];
+    
+    // Vehicle starts in "Awaiting Departure" state so setup / standing still time is NOT counted in drive time
+    setHasVehicleStartedMoving(false);
+    hasVehicleStartedMovingRef.current = false;
+
     setSurveyStatus('recording');
     setIsGpsTracking(true);
     setGisToolMode('browse');
@@ -609,7 +596,7 @@ export function RouteProvider({ children }: { children: ReactNode }) {
       prev.map((r) => {
         if (r.id !== currentRouteId) return r;
         if (r.pathCoordinates.length === 0) {
-          return {
+          const updatedStartRoute: RouteAssessment = {
             ...r,
             pathCoordinates: [startCoords],
             stops: r.stops.length === 0 ? [{
@@ -621,14 +608,17 @@ export function RouteProvider({ children }: { children: ReactNode }) {
               dwellMinutes: 1,
               order: 1,
               notes: 'Verified Survey Departure Stance'
-            }] : r.stops
+            }] : r.stops,
+            updatedAt: new Date().toISOString()
           };
+          saveRoute(updatedStartRoute);
+          return updatedStartRoute;
         }
         return r;
       })
     );
 
-    showToast(`✅ Survey Started at [${startCoords[0].toFixed(4)}, ${startCoords[1].toFixed(4)}]`);
+    showToast(`✅ Survey Active — Drive Time starts when vehicle departs [${startCoords[0].toFixed(4)}, ${startCoords[1].toFixed(4)}]`);
   };
 
   const startLiveSurvey = () => {
@@ -717,8 +707,35 @@ export function RouteProvider({ children }: { children: ReactNode }) {
     showToast('Live Survey Finished — Telemetry Summary Ready');
   };
 
+  const cancelAndResetLiveSurvey = () => {
+    showConfirmModal({
+      title: 'Cancel & Reset Live Survey?',
+      message: 'Are you sure you want to cancel mapping? All breadcrumbs, moving clocks, and telemetry from this live run will be reset.',
+      confirmText: 'Yes, Cancel Survey',
+      isDestructive: true,
+      onConfirm: () => {
+        try {
+          if (initialRoutePathBeforeSurveyRef.current !== null && currentRoute) {
+            const restoredPath = initialRoutePathBeforeSurveyRef.current;
+            updateCurrentRoute((prev) => ({
+              ...prev,
+              pathCoordinates: restoredPath
+            }));
+          }
+        } catch (e) {
+          console.error('Error restoring route path on cancel:', e);
+        }
+        resetLiveSurvey();
+      }
+    });
+  };
+
   const resetLiveSurvey = () => {
     setSurveyStatus('idle');
+    setHasVehicleStartedMoving(false);
+    hasVehicleStartedMovingRef.current = false;
+    initialStartCoordRef.current = null;
+    initialRoutePathBeforeSurveyRef.current = null;
     setSurveyElapsedSeconds(0);
     setSurveyActiveSeconds(0);
     setSurveyPausedSeconds(0);
@@ -732,19 +749,37 @@ export function RouteProvider({ children }: { children: ReactNode }) {
     lastRecordedCoordRef.current = null;
     setIsSurveySummaryModalOpen(false);
     setIsPauseModalOpen(false);
-    showToast('Survey Telemetry Reset');
+    setIsSetRiskModalOpen(false);
+    showToast('Survey Cancelled & Reset');
   };
 
   const recordGpsBreadcrumb = (lat: number, lng: number, speedMps?: number | null, accuracyMeters?: number | null) => {
     setUserGpsPosition([lat, lng]);
     if (accuracyMeters !== undefined && accuracyMeters !== null) setUserGpsAccuracy(accuracyMeters);
 
-    if (speedMps !== null && speedMps !== undefined && speedMps >= 0) {
-      setSurveyCurrentSpeedMph(mpsToMph(speedMps));
-    }
+    const speedMph = (speedMps !== null && speedMps !== undefined && speedMps >= 0) ? mpsToMph(speedMps) : 0;
+    setSurveyCurrentSpeedMph(speedMph);
 
     // Only record breadcrumbs into the route corridor if survey is active/recording
-    if (surveyStatus === 'recording') {
+    if (surveyStatusRef.current === 'recording') {
+      // Check if vehicle has departed / started moving from starting stance
+      if (!hasVehicleStartedMovingRef.current) {
+        const startPoint = initialStartCoordRef.current || lastRecordedCoordRef.current;
+        let distFromStartKm = 0;
+        if (startPoint) {
+          distFromStartKm = calculateHaversineDistanceKm(startPoint[0], startPoint[1], lat, lng);
+        }
+        // If speed >= 2.0 mph (~0.9 m/s) or vehicle moved >= 12 meters from start point
+        if (speedMph >= 2.0 || distFromStartKm >= 0.012) {
+          hasVehicleStartedMovingRef.current = true;
+          setHasVehicleStartedMoving(true);
+          showToast('🚗 Departure detected — Drive time clock started!');
+        } else {
+          // Still stationary getting setup at the starting point
+          return;
+        }
+      }
+
       const lastCoord = lastRecordedCoordRef.current;
       let shouldAppend = false;
       let stepDistanceKm = 0;
@@ -770,7 +805,7 @@ export function RouteProvider({ children }: { children: ReactNode }) {
         updateCurrentRoute((prev) => {
           const nextCoords: [number, number][] = [...prev.pathCoordinates, [lat, lng]];
           const nextDistance = calculateTotalRouteDistanceKm(nextCoords);
-          const nextRunningTime = calculateEstimatedRunningTime(nextDistance, prev.stops, surveyAverageSpeedKph || 22);
+          const nextRunningTime = calculateEstimatedRunningTime(nextDistance, prev.stops, surveyAverageSpeedKphRef.current || 22);
           return {
             ...prev,
             pathCoordinates: nextCoords,
@@ -883,10 +918,9 @@ export function RouteProvider({ children }: { children: ReactNode }) {
         setSelectedGarageFilter,
         availableRegionsForFilter,
         availableGaragesForFilter,
-        surveyorBaseLocation,
-        setSurveyorBaseLocation,
         cleanRouteCoordinates,
         surveyStatus,
+        hasVehicleStartedMoving,
         surveyElapsedSeconds,
         surveyActiveSeconds,
         surveyPausedSeconds,
@@ -915,6 +949,7 @@ export function RouteProvider({ children }: { children: ReactNode }) {
         pauseLiveSurvey,
         resumeLiveSurvey,
         stopLiveSurvey,
+        cancelAndResetLiveSurvey,
         resetLiveSurvey,
         quickSaveRiskHazard,
         batchUpdateStopCategories,

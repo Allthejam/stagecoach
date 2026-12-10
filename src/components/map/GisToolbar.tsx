@@ -196,12 +196,12 @@ export default function GisToolbar({ onCenterMap, onToggleGps }: GisToolbarProps
                 {surveyStatus === 'recording'
                   ? 'GPS Survey: LIVE'
                   : surveyStatus === 'paused'
-                  ? 'GPS Survey: PAUSED'
+                  ? '▶ Continue Survey'
                   : 'Start Live GPS Survey'}
               </span>
             </div>
             <span className="text-[10px] font-bold">
-              {surveyStatus === 'recording' ? 'Rec' : surveyStatus === 'paused' ? 'Hold' : 'Off'}
+              {surveyStatus === 'recording' ? 'Rec' : surveyStatus === 'paused' ? 'Resume' : 'Off'}
             </span>
           </button>
         </div>
