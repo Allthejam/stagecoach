@@ -324,7 +324,7 @@ export default function RoutesPage() {
 
       {/* New Route Modal */}
       {isNewModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[10050] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-150">
             <div className="bg-stagecoach-navy text-white p-5 flex items-center justify-between">
               <div className="flex items-center space-x-2.5">
