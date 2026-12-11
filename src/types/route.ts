@@ -66,6 +66,12 @@ export interface VehicleRestrictions {
   minTurningRadiusM?: number;
   maxAxleWeightTonnes?: number;
   notes?: string;
+  recommendedVehicleIds?: string[];
+  recommendedVehicleTypes?: string[];
+  recommendedReason?: string;
+  backupVehicleIds?: string[];
+  backupVehicleTypes?: string[];
+  backupReason?: string;
 }
 
 export interface GovernanceSignOff {
