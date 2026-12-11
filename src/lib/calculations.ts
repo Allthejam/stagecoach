@@ -50,7 +50,7 @@ export function calculateEstimatedRunningTime(
 ): number {
   if (distanceKm <= 0) return 0;
   const drivingMinutes = (distanceKm / avgSpeedKph) * 60;
-  const totalDwellMinutes = stops.reduce((sum, stop) => sum + (stop.dwellMinutes || 1), 0);
+  const totalDwellMinutes = stops.reduce((sum, stop) => sum + (stop.dwellMinutes ?? 1), 0);
   return Math.round(drivingMinutes + totalDwellMinutes);
 }
 

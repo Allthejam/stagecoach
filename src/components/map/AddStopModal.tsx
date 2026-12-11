@@ -17,7 +17,7 @@ export default function AddStopModal() {
   } = useRouteContext();
 
   const [name, setName] = useState('');
-  const [stopType, setStopType] = useState<StopType>('bus_stop');
+  const [stopType, setStopType] = useState<StopType>('bus_stop_regular');
   const [dwellMinutes, setDwellMinutes] = useState(1);
   const [notes, setNotes] = useState('');
 
@@ -44,7 +44,7 @@ export default function AddStopModal() {
       stopType: stopType,
       lat: pendingCoords[0],
       lng: pendingCoords[1],
-      dwellMinutes: Number(dwellMinutes) || 1,
+      dwellMinutes: Number.isFinite(Number(dwellMinutes)) ? Number(dwellMinutes) : 1,
       notes: notes.trim() || undefined,
       order: (currentRoute?.stops.length || 0) + 1,
     };
@@ -59,11 +59,12 @@ export default function AddStopModal() {
   };
 
   const stopTypeOptions: { type: StopType; label: string; icon: string; desc: string; badgeColor: string }[] = [
-    { type: 'bus_stop', label: 'Permanent Bus Stop', icon: '🚏', desc: 'Standard timetable Stagecoach stop & shelter', badgeColor: 'border-blue-500 bg-blue-50 text-blue-900' },
+    { type: 'main_stop_time_point', label: 'Main Stop (Time Point)', icon: '⏱️', desc: 'Major timing point or interchange stand', badgeColor: 'border-blue-600 bg-blue-50 text-blue-950' },
+    { type: 'bus_stop_regular', label: 'Permanent Bus Stop', icon: '🚏', desc: 'Standard timetable Stagecoach stop & shelter', badgeColor: 'border-sky-500 bg-sky-50 text-sky-900' },
     { type: 'popup_stop', label: 'Pop-up Stop (Temp)', icon: '🚧', desc: 'Temporary roadside stop for daily / short-term diversions', badgeColor: 'border-amber-500 bg-amber-50 text-amber-900' },
     { type: 'junction', label: 'Critical Junction / Lights', icon: '🚦', desc: 'Complex intersection, roundabout, or signal delay point', badgeColor: 'border-purple-500 bg-purple-50 text-purple-900' },
-    { type: 'roadworks', label: 'Major Roadworks (2-3 Yrs)', icon: '🏗️', desc: 'Long-term infrastructure or utility works bottleneck', badgeColor: 'border-orange-500 bg-orange-50 text-orange-900' },
-    { type: 'other', label: 'Other Operational Point', icon: '📍', desc: 'Depot gate, timing point, layover bay, or crew relief', badgeColor: 'border-slate-500 bg-slate-50 text-slate-900' },
+    { type: 'roadworks_long_term', label: 'Major Roadworks (9m-3yr)', icon: '🏗️', desc: 'Long-term infrastructure or utility works bottleneck', badgeColor: 'border-orange-500 bg-orange-50 text-orange-900' },
+    { type: 'other', label: 'Other Operational Point', icon: '📍', desc: 'Depot gate, layover bay, or crew relief', badgeColor: 'border-slate-500 bg-slate-50 text-slate-900' },
   ];
 
   return (
@@ -139,10 +140,10 @@ export default function AddStopModal() {
           </div>
 
           {/* Dwell Time */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Passenger Dwell Time
+                Example Dwell Time Limit
               </label>
               <div className="relative">
                 <input
@@ -151,12 +152,31 @@ export default function AddStopModal() {
                   max="30"
                   step="0.5"
                   value={dwellMinutes}
-                  onChange={(e) => setDwellMinutes(parseFloat(e.target.value) || 0)}
-                  className="w-full text-sm px-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-stagecoach-blue pr-12"
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    setDwellMinutes(Number.isFinite(val) ? val : 0);
+                  }}
+                  className="w-full text-sm px-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-stagecoach-blue pr-12 font-bold"
                 />
                 <span className="absolute right-3 top-3 text-xs text-slate-400 font-semibold">min</span>
               </div>
-              <p className="text-[10px] text-slate-500 mt-1">Default 1 min baseline dwell per stop</p>
+              <div className="flex items-center gap-1.5 mt-1.5">
+                {[0, 1, 2, 3, 5].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setDwellMinutes(preset)}
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold border transition cursor-pointer ${
+                      dwellMinutes === preset
+                        ? 'bg-stagecoach-navy text-white border-stagecoach-navy'
+                        : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                    }`}
+                  >
+                    {preset}m
+                  </button>
+                ))}
+              </div>
+              <p className="text-[10px] text-slate-500 mt-1">Automatically added to overall route running time</p>
             </div>
 
             <div>

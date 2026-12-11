@@ -5,7 +5,7 @@ import { useRouteContext } from '@/context/RouteContext';
 import { HazardCategory, HazardObservation, HazardSeverity, HazardLikelihood } from '@/types/route';
 import { getRiskLevel } from '@/lib/calculations';
 import { compressImageFile } from '@/lib/storage';
-import { AlertTriangle, Camera, X, ShieldCheck, Gauge, Bus } from 'lucide-react';
+import { AlertTriangle, Camera, X, ShieldCheck, Gauge, Bus, MapPin } from 'lucide-react';
 
 const hazardCategories: HazardCategory[] = [
   'Low Bridge',
@@ -28,6 +28,8 @@ export default function AddHazardModal() {
     pendingCoords,
     updateCurrentRoute,
     showToast,
+    setActiveTab,
+    setGisToolMode,
   } = useRouteContext();
 
   const [title, setTitle] = useState('');
@@ -149,9 +151,24 @@ export default function AddHazardModal() {
             </div>
             <div>
               <h3 className="text-base font-bold text-white">Pin Geotagged Hazard</h3>
-              <p className="text-[11px] text-slate-300 font-mono">
-                GPS: {pendingCoords[0].toFixed(5)}, {pendingCoords[1].toFixed(5)}
-              </p>
+              <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                <p className="text-[11px] text-slate-300 font-mono">
+                  GPS: {pendingCoords[0].toFixed(5)}, {pendingCoords[1].toFixed(5)}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsAddHazardModalOpen(false);
+                    setActiveTab('map');
+                    setGisToolMode('drop_hazard');
+                    showToast('Tap anywhere on the map to place the missed hazard');
+                  }}
+                  className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[10px] font-bold transition cursor-pointer"
+                >
+                  <MapPin className="w-3 h-3" />
+                  <span>Pick Location on Map</span>
+                </button>
+              </div>
             </div>
           </div>
           <button

@@ -10,6 +10,8 @@ import FleetCompatibility from '@/components/fleet/FleetCompatibility';
 import DriverFlashcard from '@/components/driver/DriverFlashcard';
 import GovernanceSignOff from '@/components/governance/GovernanceSignOff';
 import RouteAssignmentManager from '@/components/routes/RouteAssignmentManager';
+import AddHazardModal from '@/components/map/AddHazardModal';
+import HazardDetailModal from '@/components/map/HazardDetailModal';
 import { 
   Bus, 
   MapPin, 
@@ -321,6 +323,10 @@ export default function RoutesPage() {
           </div>
         )}
       </div>
+
+      {/* Shared Route Hazard Modals (Available on both Map & Hazard Register tabs) */}
+      <AddHazardModal />
+      <HazardDetailModal />
 
       {/* New Route Modal */}
       {isNewModalOpen && (

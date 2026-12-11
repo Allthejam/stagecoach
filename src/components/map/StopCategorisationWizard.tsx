@@ -62,7 +62,8 @@ export default function StopCategorisationWizard() {
     currentRoute,
     batchUpdateStopCategories,
     setIsSurveySummaryModalOpen,
-    surveyStatus
+    surveyStatus,
+    showConfirmModal
   } = useRouteContext();
 
   const [stopsList, setStopsList] = useState<RouteStop[]>([]);
@@ -125,8 +126,16 @@ export default function StopCategorisationWizard() {
     setStopsList((prev) => [...prev, newStop]);
   };
 
-  const handleDeleteStop = (stopId: string) => {
-    setStopsList((prev) => prev.filter((s) => s.id !== stopId));
+  const handleDeleteStop = (stop: RouteStop) => {
+    showConfirmModal({
+      title: `Remove Stop "${stop.name}"?`,
+      message: `This will remove the stop and exclude its ${stop.dwellMinutes ?? 1} min dwell time from the overall route running time (ideal for clearing narrow-road passing/safety stops).`,
+      confirmText: 'Yes, Remove Stop',
+      isDestructive: true,
+      onConfirm: () => {
+        setStopsList((prev) => prev.filter((s) => s.id !== stop.id));
+      },
+    });
   };
 
   const isLiveSurveyFinish = surveyStatus === 'recording' || surveyStatus === 'paused';
@@ -257,9 +266,9 @@ export default function StopCategorisationWizard() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => handleDeleteStop(stop.id)}
-                      className="text-slate-500 hover:text-red-400 p-1.5 rounded-lg transition"
-                      title="Remove stop"
+                      onClick={() => handleDeleteStop(stop)}
+                      className="text-slate-500 hover:text-red-400 p-1.5 rounded-lg transition cursor-pointer"
+                      title="Safely remove passing/safety stop"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

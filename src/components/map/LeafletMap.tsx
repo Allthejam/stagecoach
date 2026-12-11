@@ -6,9 +6,7 @@ import { RouteStop, HazardObservation, StopType, GisToolMode } from '@/types/rou
 import { getRiskLevel } from '@/lib/calculations';
 import GisToolbar from './GisToolbar';
 import MobileGisSheet from './MobileGisSheet';
-import HazardDetailModal from './HazardDetailModal';
 import AddStopModal from './AddStopModal';
-import AddHazardModal from './AddHazardModal';
 import LiveSurveyControlBar from './LiveSurveyControlBar';
 import SurveyPauseModal from './SurveyPauseModal';
 import SurveySummaryModal from './SurveySummaryModal';
@@ -35,7 +33,8 @@ import {
   Crosshair,
   Locate,
   Compass,
-  Sparkles
+  Sparkles,
+  Search
 } from 'lucide-react';
 
 let L: typeof import('leaflet') | null = null;
@@ -74,12 +73,43 @@ export default function LeafletMap() {
     isAutoCenterMap,
     setIsAutoCenterMap,
     setIsCategorisationWizardOpen,
+    updateCurrentRoute,
+    showConfirmModal,
   } = useRouteContext();
 
   const { openPermissionsModal, requestGpsPermission, gpsPermission } = usePwa();
 
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
+  const [mapSearchQuery, setMapSearchQuery] = useState('');
+  const [isSearchingLocation, setIsSearchingLocation] = useState(false);
+
+  const handleSearchLocation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = mapSearchQuery.trim();
+    if (!q || !mapInstanceRef.current) return;
+    setIsSearchingLocation(true);
+    try {
+      const resp = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&countrycodes=gb&limit=1&q=${encodeURIComponent(q)}`
+      );
+      const results = await resp.json();
+      if (Array.isArray(results) && results.length > 0) {
+        const lat = parseFloat(results[0].lat);
+        const lon = parseFloat(results[0].lon);
+        if (Number.isFinite(lat) && Number.isFinite(lon)) {
+          mapInstanceRef.current.setView([lat, lon], 16, { animate: true });
+          showToast(`📍 Centered on ${results[0].display_name.split(',')[0]} — tap map to pin`);
+          return;
+        }
+      }
+      showToast(`No UK location found for "${q}"`);
+    } catch {
+      showToast('Location search unavailable offline');
+    } finally {
+      setIsSearchingLocation(false);
+    }
+  };
 
   const mapWrapperRef = useRef<HTMLDivElement>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -416,9 +446,14 @@ export default function LeafletMap() {
           Dwell Time: <strong>${stop.dwellMinutes} min</strong>
         </div>
         ${stop.notes ? `<div style="font-size: 10px; color: #64748b; margin-top: 4px; font-style: italic;">${stop.notes}</div>` : ''}
-        <button id="edit-stop-btn-${stop.id}" style="margin-top: 8px; width: 100%; background: #0f172a; color: #fbbf24; border: 1px solid #334155; border-radius: 8px; padding: 6px; font-size: 11px; font-weight: 700; cursor: pointer;">
-          ✏️ Edit / Categorise Stop
-        </button>
+        <div style="display: flex; gap: 6px; margin-top: 8px;">
+          <button id="edit-stop-btn-${stop.id}" style="flex: 1; background: #0f172a; color: #fbbf24; border: 1px solid #334155; border-radius: 8px; padding: 6px; font-size: 11px; font-weight: 700; cursor: pointer;">
+            ✏️ Edit
+          </button>
+          <button id="remove-stop-btn-${stop.id}" style="flex: 1; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 8px; padding: 6px; font-size: 11px; font-weight: 700; cursor: pointer;">
+            🗑️ Remove
+          </button>
+        </div>
       `;
 
       marker.bindPopup(stopPopupDiv);
@@ -430,6 +465,26 @@ export default function LeafletMap() {
             ev.stopPropagation();
             marker.closePopup();
             setIsCategorisationWizardOpen(true);
+          };
+        }
+        const removeBtn = document.getElementById(`remove-stop-btn-${stop.id}`);
+        if (removeBtn) {
+          removeBtn.onclick = (ev) => {
+            ev.stopPropagation();
+            marker.closePopup();
+            showConfirmModal({
+              title: `Remove Stop "${stop.name}"?`,
+              message: `Removing this stop will exclude its ${stop.dwellMinutes ?? 1} min dwell time and automatically recalculate the overall route running time. Use this to safely clear narrow-road passing or non-bus safety stops.`,
+              confirmText: 'Yes, Remove Stop',
+              isDestructive: true,
+              onConfirm: () => {
+                updateCurrentRoute((prev) => ({
+                  ...prev,
+                  stops: prev.stops.filter((s) => s.id !== stop.id),
+                }));
+                showToast(`Removed stop "${stop.name}" & recalculated running time`);
+              },
+            });
           };
         }
       });
@@ -810,7 +865,7 @@ export default function LeafletMap() {
     }
   };
 
-  const totalDwellMin = currentRoute?.stops.reduce((sum, s) => sum + (s.dwellMinutes || 1), 0) || 0;
+  const totalDwellMin = currentRoute?.stops.reduce((sum, s) => sum + (s.dwellMinutes ?? 1), 0) || 0;
   const totalDriveMin = Math.max(0, (currentRoute?.estimatedRunningTimeMin || 0) - totalDwellMin);
 
   return (
@@ -883,6 +938,126 @@ export default function LeafletMap() {
 
         {/* Live Survey Control HUD (Start / Pause / Resume / Cancel / Stop) */}
         <LiveSurveyControlBar />
+
+        {/* Post-Survey Map & Stop Editing Bar (shown when not actively driving) */}
+        {(surveyStatus === 'idle' || surveyStatus === 'completed') && currentRoute && (
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 mr-1.5">
+                Map & Stop Editor:
+              </span>
+              <button
+                type="button"
+                onClick={() => setGisToolMode('browse')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition cursor-pointer ${
+                  gisToolMode === 'browse'
+                    ? 'bg-slate-900 text-white shadow'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                <MousePointer className="w-3.5 h-3.5" />
+                <span>Inspect / Pan</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setGisToolMode(gisToolMode === 'drop_bus_stop' ? 'browse' : 'drop_bus_stop');
+                  if (gisToolMode !== 'drop_bus_stop') {
+                    showToast('Tap anywhere on the map to add a bus stop & set dwell time');
+                  }
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition cursor-pointer ${
+                  gisToolMode === 'drop_bus_stop'
+                    ? 'bg-sky-600 text-white shadow ring-2 ring-sky-300'
+                    : 'bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100'
+                }`}
+              >
+                <span>🚏</span>
+                <span>+ Add Bus Stop</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setGisToolMode(gisToolMode === 'draw_path' ? 'browse' : 'draw_path');
+                  if (gisToolMode !== 'draw_path') {
+                    showToast('Tap map to extend or adjust route path');
+                  }
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition cursor-pointer ${
+                  gisToolMode === 'draw_path'
+                    ? 'bg-stagecoach-blue text-white shadow ring-2 ring-blue-300'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                <PenTool className="w-3.5 h-3.5" />
+                <span>Edit Path</span>
+              </button>
+
+              {gisToolMode === 'draw_path' && (
+                <button
+                  type="button"
+                  onClick={undoPathPoint}
+                  disabled={!currentRoute.pathCoordinates.length}
+                  className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-40 flex items-center space-x-1 cursor-pointer"
+                  title="Undo last added path point"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                  <span>Undo</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setGisToolMode(gisToolMode === 'drop_hazard' ? 'browse' : 'drop_hazard');
+                  if (gisToolMode !== 'drop_hazard') {
+                    showToast('Tap map to pin a 5x5 route hazard');
+                  }
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition cursor-pointer ${
+                  gisToolMode === 'drop_hazard'
+                    ? 'bg-red-600 text-white shadow ring-2 ring-red-300'
+                    : 'bg-red-50 text-red-700 border border-red-200 hover:bg-red-100'
+                }`}
+              >
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span>+ Pin Hazard</span>
+              </button>
+            </div>
+
+            <form onSubmit={handleSearchLocation} className="flex items-center space-x-1.5">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+                <input
+                  type="text"
+                  value={mapSearchQuery}
+                  onChange={(e) => setMapSearchQuery(e.target.value)}
+                  placeholder="Find road, town, postcode..."
+                  className="pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-stagecoach-blue w-44 sm:w-52"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={isSearchingLocation || !mapSearchQuery.trim()}
+                className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-xs font-bold rounded-xl transition cursor-pointer"
+              >
+                {isSearchingLocation ? '...' : 'Go'}
+              </button>
+            </form>
+
+            {gisToolMode !== 'browse' && (
+              <span className="text-[11px] font-semibold text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-lg">
+                {gisToolMode === 'drop_bus_stop'
+                  ? 'Tap map to place missing stop & set dwell time'
+                  : gisToolMode === 'draw_path'
+                  ? 'Tap map to extend route line'
+                  : 'Tap map to pin hazard'}
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Full-Width Map Canvas */}
         <div className="w-full space-y-3">
@@ -1200,9 +1375,7 @@ export default function LeafletMap() {
       </div>
 
       {/* Modals */}
-      <HazardDetailModal />
       <AddStopModal />
-      <AddHazardModal />
       <SurveyPauseModal />
       <SurveySummaryModal />
       <QuickSetRiskModal />
