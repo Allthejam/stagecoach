@@ -139,6 +139,17 @@ export interface LiveSurveyTelemetry {
   pauseLogs: SurveyPauseLog[];
 }
 
+export interface EscapeRoute {
+  id: string;
+  name: string;
+  reason?: string;
+  pathCoordinates: [number, number][];
+  distanceKm: number;
+  estimatedExtraMinutes: number;
+  notes?: string;
+  createdAt: string;
+}
+
 export interface RouteAssessment {
   id: string;
   routeNumber: string;
@@ -164,6 +175,9 @@ export interface RouteAssessment {
   // Live Survey Telemetry (Start / Pause / Resume / Stop)
   surveyTelemetry?: LiveSurveyTelemetry;
   
+  // Emergency Escape / Diversion Routes (Yellow)
+  escapeRoutes?: EscapeRoute[];
+  
   // Assignment & Chain of Command Delegation
   assignedToAssessorId?: string;
   assignedAssessorName?: string;
@@ -188,4 +202,5 @@ export type GisToolMode =
   | 'drop_roadworks'
   | 'drop_other'
   | 'drop_hazard'
-  | 'drop_hazard_stretch';
+  | 'drop_hazard_stretch'
+  | 'draw_escape_route';

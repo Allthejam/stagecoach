@@ -304,6 +304,32 @@ export default function DriverFlashcard() {
           )}
         </div>
 
+        {/* Yellow Escape / Diversion Routes (Road Closures) */}
+        {(currentRoute.escapeRoutes && currentRoute.escapeRoutes.length > 0) && (
+          <div className="space-y-3 pt-4 border-t border-slate-800">
+            <h3 className="text-xs font-black uppercase tracking-wider text-yellow-400">
+              🟨 Approved Escape / Diversion Routes ({currentRoute.escapeRoutes.length})
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {currentRoute.escapeRoutes.map((esc) => (
+                <div
+                  key={esc.id}
+                  className="bg-yellow-500/10 border border-yellow-400/40 p-3.5 rounded-xl flex items-center justify-between text-xs gap-2"
+                >
+                  <div className="min-w-0">
+                    <p className="font-bold text-yellow-300 truncate">{esc.name}</p>
+                    <p className="text-[10px] text-slate-400">{esc.reason || 'Road Closure Diversion'}</p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className="font-mono font-bold text-yellow-300">{esc.distanceKm} km</span>
+                    <p className="text-[10px] text-slate-400">~{esc.estimatedExtraMinutes} min</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Flashcard Footer */}
         <div className="pt-4 border-t border-slate-800 flex flex-wrap items-center justify-between text-xs text-slate-500">
           <div>Stagecoach Operational Safety Standard Operating Procedure (SOP-401)</div>

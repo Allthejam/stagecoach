@@ -27,6 +27,7 @@ interface VehicleClassSpec {
   heightM: number;
   widthM: number;
   lengthM: number;
+  standardLengths: number[];
   turningRadiusM: number;
 }
 
@@ -34,19 +35,21 @@ const VEHICLE_CLASSES: VehicleClassSpec[] = [
   {
     type: 'midi_bus',
     label: 'Midi Bus (Narrow Road)',
-    models: 'Optare Solo SR / ADL E200 8.9m',
+    models: 'Optare Solo SR / ADL E200 Short',
     heightM: 2.9,
     widthM: 2.33,
-    lengthM: 8.8,
+    lengthM: 8.9,
+    standardLengths: [7.9, 8.9, 9.7],
     turningRadiusM: 9.2,
   },
   {
     type: 'single_decker',
-    label: 'Single Decker',
-    models: 'ADL Enviro200 MMC / Volvo B8RLE',
+    label: 'Single Decker (Low-Entry Chassis)',
+    models: 'ADL Enviro200 MMC / Volvo B8RLE / MCV Evora',
     heightM: 3.0,
     widthM: 2.47,
-    lengthM: 11.8,
+    lengthM: 10.8,
+    standardLengths: [10.8, 11.3, 12.1, 12.9],
     turningRadiusM: 11.2,
   },
   {
@@ -56,15 +59,17 @@ const VEHICLE_CLASSES: VehicleClassSpec[] = [
     heightM: 4.3,
     widthM: 2.55,
     lengthM: 10.9,
+    standardLengths: [10.3, 10.9, 11.5],
     turningRadiusM: 10.8,
   },
   {
     type: 'electric_ev',
-    label: 'Electric EV',
+    label: 'Electric EV (Low-Entry)',
     models: 'BYD ADL E200EV / Yutong E12',
     heightM: 3.2,
     widthM: 2.50,
     lengthM: 11.6,
+    standardLengths: [10.9, 11.6, 12.1],
     turningRadiusM: 11.0,
   },
   {
@@ -73,7 +78,8 @@ const VEHICLE_CLASSES: VehicleClassSpec[] = [
     models: 'Plaxton Elite / Volvo B11R',
     heightM: 3.6,
     widthM: 2.55,
-    lengthM: 15.0,
+    lengthM: 12.8,
+    standardLengths: [12.8, 13.8, 15.0],
     turningRadiusM: 12.5,
   },
   {
@@ -83,6 +89,7 @@ const VEHICLE_CLASSES: VehicleClassSpec[] = [
     heightM: 3.2,
     widthM: 2.55,
     lengthM: 18.0,
+    standardLengths: [18.0],
     turningRadiusM: 12.8,
   },
 ];
@@ -106,6 +113,14 @@ export default function FleetCompatibility() {
   const [minTurningM, setMinTurningM] = useState<number>(12.5);
   const [fleetSearch, setFleetSearch] = useState('');
   const [depotOnlyFilter, setDepotOnlyFilter] = useState(true);
+  const [selectedClassLengths, setSelectedClassLengths] = useState<Record<string, number>>({
+    midi_bus: 8.9,
+    single_decker: 10.8,
+    double_decker: 10.9,
+    electric_ev: 11.6,
+    coach: 12.8,
+    articulated: 18.0,
+  });
 
   useEffect(() => {
     if (!currentRoute) return;
@@ -443,8 +458,8 @@ export default function FleetCompatibility() {
             )}
           </div>
 
-          <h3 className="text-base font-bold text-slate-900">Single Decker & 15m Coaches</h3>
-          <p className="text-xs text-slate-500 mt-1">Enviro200 (W: 2.47m • L: 11.8m) / Elite (W: 2.55m • L: 15.0m)</p>
+          <h3 className="text-base font-bold text-slate-900">Single Decker & Coaches</h3>
+          <p className="text-xs text-slate-500 mt-1">Low-Entry (10.8m / 11.3m / 12.1m / 12.9m) & Coaches up to 15.0m</p>
 
           <div className="mt-4 pt-4 border-t border-slate-100 text-xs space-y-1.5 text-slate-600">
             <div>Route Max Width / Length: <strong className="text-slate-900">{maxWidthM}m / {maxLengthM}m</strong></div>
@@ -504,7 +519,8 @@ export default function FleetCompatibility() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {VEHICLE_CLASSES.map((vc) => {
             const tier = getClassTier(vc.type);
-            const dimRisks = getDimensionRisks(vc.heightM, vc.widthM, vc.lengthM, vc.type === 'double_decker');
+            const activeLengthM = selectedClassLengths[vc.type] ?? vc.lengthM;
+            const dimRisks = getDimensionRisks(vc.heightM, vc.widthM, activeLengthM, vc.type === 'double_decker');
             return (
               <div
                 key={vc.type}
@@ -532,12 +548,37 @@ export default function FleetCompatibility() {
                         W: {vc.widthM}m
                       </span>
                       <span className={`px-1.5 py-0.5 rounded border ${
-                        vc.lengthM > maxLengthM
+                        activeLengthM > maxLengthM
                           ? 'bg-red-50 border-red-200 text-red-700'
                           : 'bg-white border-slate-200 text-slate-700'
                       }`}>
-                        L: {vc.lengthM}m
+                        L: {activeLengthM}m
                       </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1 mt-2">
+                      <span className="text-[9px] font-bold text-slate-400 uppercase mr-0.5">Lengths:</span>
+                      {vc.standardLengths.map((len) => {
+                        const isSelectedLen = activeLengthM === len;
+                        const exceedsLen = len > maxLengthM;
+                        return (
+                          <button
+                            key={len}
+                            type="button"
+                            onClick={() => setSelectedClassLengths((prev) => ({ ...prev, [vc.type]: len }))}
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold border transition cursor-pointer ${
+                              isSelectedLen
+                                ? exceedsLen
+                                  ? 'bg-red-600 text-white border-red-700'
+                                  : 'bg-stagecoach-navy text-white border-stagecoach-navy'
+                                : exceedsLen
+                                ? 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100'
+                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            {len}m
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                   {dimRisks.length > 0 && (

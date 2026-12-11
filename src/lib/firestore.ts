@@ -44,10 +44,18 @@ function serializeRouteForFirestore(route: RouteAssessment): Record<string, any>
       }
     : undefined;
 
+  const serializedEscapeRoutes = (route.escapeRoutes || []).map((er) => ({
+    ...er,
+    pathCoordinates: (er.pathCoordinates || []).map((pt) =>
+      Array.isArray(pt) ? { lat: pt[0], lng: pt[1] } : pt
+    ),
+  }));
+
   return stripUndefined({
     ...route,
     pathCoordinates: pathPoints,
     surveyTelemetry: serializedTelemetry,
+    escapeRoutes: route.escapeRoutes ? serializedEscapeRoutes : undefined,
   });
 }
 
@@ -79,12 +87,31 @@ function deserializeRouteFromFirestore(raw: any): RouteAssessment {
     };
   }
 
+  const escapeRoutes = Array.isArray(raw?.escapeRoutes)
+    ? raw.escapeRoutes.map((er: any) => ({
+        ...er,
+        pathCoordinates: (Array.isArray(er?.pathCoordinates) ? er.pathCoordinates : [])
+          .map((pt: any) => {
+            if (Array.isArray(pt) && pt.length >= 2) return [Number(pt[0]), Number(pt[1])] as [number, number];
+            if (pt && typeof pt.lat === 'number' && typeof pt.lng === 'number') {
+              return [pt.lat, pt.lng] as [number, number];
+            }
+            return null;
+          })
+          .filter(
+            (pt: [number, number] | null): pt is [number, number] =>
+              pt !== null && Number.isFinite(pt[0]) && Number.isFinite(pt[1])
+          ),
+      }))
+    : undefined;
+
   return {
     ...raw,
     pathCoordinates,
     stops: Array.isArray(raw?.stops) ? raw.stops : [],
     hazards: Array.isArray(raw?.hazards) ? raw.hazards : [],
     surveyTelemetry,
+    escapeRoutes,
   } as RouteAssessment;
 }
 

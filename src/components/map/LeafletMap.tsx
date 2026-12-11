@@ -2,8 +2,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouteContext } from '@/context/RouteContext';
-import { RouteStop, HazardObservation, StopType, GisToolMode } from '@/types/route';
-import { getRiskLevel } from '@/lib/calculations';
+import { RouteStop, HazardObservation, StopType, GisToolMode, EscapeRoute } from '@/types/route';
+import { getRiskLevel, calculateTotalRouteDistanceKm } from '@/lib/calculations';
 import GisToolbar from './GisToolbar';
 import MobileGisSheet from './MobileGisSheet';
 import AddStopModal from './AddStopModal';
@@ -85,6 +85,65 @@ export default function LeafletMap() {
   const [mapSearchQuery, setMapSearchQuery] = useState('');
   const [isSearchingLocation, setIsSearchingLocation] = useState(false);
   const [stretchStartCoord, setStretchStartCoord] = useState<[number, number] | null>(null);
+  const [escapeWaypoints, setEscapeWaypoints] = useState<[number, number][]>([]);
+  const [escapeRouteName, setEscapeRouteName] = useState('Emergency Road-Closure Diversion');
+  const [isRoutingEscape, setIsRoutingEscape] = useState(false);
+
+  const handleSaveEscapeRoute = async (autoSnapRoads: boolean) => {
+    if (escapeWaypoints.length < 2 || !currentRoute) {
+      showToast('Tap at least 2 points on the map (Diversion Start & Rejoin)');
+      return;
+    }
+
+    let finalCoords: [number, number][] = escapeWaypoints;
+    let distanceKm = calculateTotalRouteDistanceKm(finalCoords);
+
+    if (autoSnapRoads) {
+      setIsRoutingEscape(true);
+      try {
+        const coordStr = escapeWaypoints.map((pt) => `${pt[1]},${pt[0]}`).join(';');
+        const resp = await fetch(
+          `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`
+        );
+        const data = await resp.json();
+        if (data?.code === 'Ok' && data?.routes?.[0]?.geometry?.coordinates?.length > 1) {
+          finalCoords = data.routes[0].geometry.coordinates.map(
+            (c: [number, number]) => [c[1], c[0]] as [number, number]
+          );
+          distanceKm = parseFloat(((data.routes[0].distance || 0) / 1000).toFixed(2)) || calculateTotalRouteDistanceKm(finalCoords);
+        } else {
+          showToast('Road routing unavailable for those points — saved manual line instead');
+        }
+      } catch {
+        showToast('Road routing offline — saved manual yellow line instead');
+      } finally {
+        setIsRoutingEscape(false);
+      }
+    }
+
+    const avgSpeed = currentRoute.averageSpeedKph || 22;
+    const estMinutes = Math.max(1, Math.round((distanceKm / avgSpeed) * 60));
+
+    const newEscape: EscapeRoute = {
+      id: `esc-${Date.now().toString(36)}`,
+      name: escapeRouteName.trim() || `Escape Route #${(currentRoute.escapeRoutes?.length || 0) + 1}`,
+      reason: 'Road Closure / Emergency Diversion',
+      pathCoordinates: finalCoords,
+      distanceKm,
+      estimatedExtraMinutes: estMinutes,
+      createdAt: new Date().toISOString(),
+    };
+
+    updateCurrentRoute((prev) => ({
+      ...prev,
+      escapeRoutes: [...(prev.escapeRoutes || []), newEscape],
+    }));
+
+    setEscapeWaypoints([]);
+    setEscapeRouteName('Emergency Road-Closure Diversion');
+    setGisToolMode('browse');
+    showToast(`🟨 Saved Yellow Escape Route "${newEscape.name}" (${distanceKm} km, ~${estMinutes} min)`);
+  };
 
   const handleSearchLocation = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -370,6 +429,9 @@ export default function LeafletMap() {
           setGisToolMode('browse');
           setIsAddHazardModalOpen(true);
         }
+      } else if (gisToolMode === 'draw_escape_route') {
+        setEscapeWaypoints((prev) => [...prev, coord]);
+        showToast(`🟨 Escape waypoint #${escapeWaypoints.length + 1} added`);
       }
     };
 
@@ -377,7 +439,7 @@ export default function LeafletMap() {
     return () => {
       map.off('click', handleClick);
     };
-  }, [gisToolMode, stretchStartCoord, addPathPoint, setPendingCoords, setPendingEndCoords, setPendingStopType, setIsAddStopModalOpen, setIsAddHazardModalOpen, setGisToolMode, showToast]);
+  }, [gisToolMode, stretchStartCoord, escapeWaypoints.length, addPathPoint, setPendingCoords, setPendingEndCoords, setPendingStopType, setIsAddStopModalOpen, setIsAddHazardModalOpen, setGisToolMode, showToast]);
 
   // Render Path & Markers
   useEffect(() => {
@@ -613,7 +675,86 @@ export default function LeafletMap() {
       });
     });
 
-  }, [currentRoute, setSelectedHazardForModal]);
+    // Render Saved Yellow Escape / Diversion Routes
+    (currentRoute.escapeRoutes || []).forEach((escape) => {
+      if (!escape.pathCoordinates || escape.pathCoordinates.length < 2) return;
+
+      // Dark outline underneath for high contrast on street & satellite maps
+      L.polyline(escape.pathCoordinates, {
+        color: '#0f172a',
+        weight: 9,
+        opacity: 0.75,
+        lineJoin: 'round',
+      }).addTo(markersGroup);
+
+      const escapeLine = L.polyline(escape.pathCoordinates, {
+        color: '#facc15',
+        weight: 5,
+        opacity: 0.98,
+        dashArray: '12, 6',
+        lineJoin: 'round',
+      }).addTo(markersGroup);
+
+      const escapePopup = document.createElement('div');
+      escapePopup.style.fontFamily = 'inherit';
+      escapePopup.style.minWidth = '200px';
+      escapePopup.style.padding = '4px';
+      escapePopup.innerHTML = `
+        <div style="font-size:10px;font-weight:800;color:#854d0e;text-transform:uppercase;">🟨 Escape / Diversion Route</div>
+        <div style="font-weight:800;font-size:13px;color:#0f172a;margin-top:2px;">${escape.name}</div>
+        <div style="font-size:11px;color:#475569;margin-top:2px;">Distance: <strong>${escape.distanceKm} km</strong> • Est: <strong>~${escape.estimatedExtraMinutes} min</strong></div>
+        <button id="remove-escape-btn-${escape.id}" style="margin-top:8px;width:100%;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;padding:5px;font-size:11px;font-weight:700;cursor:pointer;">
+          🗑️ Remove Escape Route
+        </button>
+      `;
+
+      escapeLine.bindPopup(escapePopup);
+      escapeLine.on('popupopen', () => {
+        const rmBtn = document.getElementById(`remove-escape-btn-${escape.id}`);
+        if (rmBtn) {
+          rmBtn.onclick = (ev) => {
+            ev.stopPropagation();
+            escapeLine.closePopup();
+            showConfirmModal({
+              title: `Remove Escape Route "${escape.name}"?`,
+              message: 'This will remove this yellow diversion line from the route map.',
+              confirmText: 'Remove',
+              isDestructive: true,
+              onConfirm: () => {
+                updateCurrentRoute((prev) => ({
+                  ...prev,
+                  escapeRoutes: (prev.escapeRoutes || []).filter((e) => e.id !== escape.id),
+                }));
+                showToast(`Removed escape route "${escape.name}"`);
+              },
+            });
+          };
+        }
+      });
+    });
+
+    // Render Live Preview of Escape Route Waypoints while building
+    if (gisToolMode === 'draw_escape_route' && escapeWaypoints.length > 0) {
+      if (escapeWaypoints.length >= 2) {
+        L.polyline(escapeWaypoints, {
+          color: '#eab308',
+          weight: 4,
+          opacity: 0.85,
+          dashArray: '6, 6',
+        }).addTo(markersGroup);
+      }
+      escapeWaypoints.forEach((wp, idx) => {
+        const wpIcon = L.divIcon({
+          className: 'custom-gps-marker',
+          html: `<div class="flex items-center justify-center w-6 h-6 rounded-full bg-yellow-400 text-slate-950 font-black text-[11px] border-2 border-slate-900 shadow">${idx + 1}</div>`,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12],
+        });
+        L.marker(wp, { icon: wpIcon }).addTo(markersGroup);
+      });
+    }
+
+  }, [currentRoute, setSelectedHazardForModal, gisToolMode, escapeWaypoints]);
 
   const handleGpsError = (err: GeolocationPositionError) => {
     let msg = 'Could not acquire GPS position.';
@@ -1102,6 +1243,27 @@ export default function LeafletMap() {
                 <span>↔️</span>
                 <span>+ Stretch Hazard</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setStretchStartCoord(null);
+                  setEscapeWaypoints([]);
+                  setGisToolMode(gisToolMode === 'draw_escape_route' ? 'browse' : 'draw_escape_route');
+                  if (gisToolMode !== 'draw_escape_route') {
+                    showToast('Tap Diversion Start, optional Via points, and Rejoin on the map');
+                  }
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition cursor-pointer ${
+                  gisToolMode === 'draw_escape_route'
+                    ? 'bg-yellow-400 text-slate-950 shadow ring-2 ring-yellow-300'
+                    : 'bg-yellow-50 text-amber-900 border border-yellow-300 hover:bg-yellow-100'
+                }`}
+                title="Add an alternative yellow escape/diversion route for road closures"
+              >
+                <span>🟨</span>
+                <span>+ Escape Route</span>
+              </button>
             </div>
 
             <form onSubmit={handleSearchLocation} className="flex items-center space-x-1.5">
@@ -1134,9 +1296,69 @@ export default function LeafletMap() {
                   ? stretchStartCoord
                     ? 'Now tap Point B (End of stretch) on the map'
                     : 'Tap Point A (Start of stretch) on the map'
+                  : gisToolMode === 'draw_escape_route'
+                  ? `Tap Start → Via → Rejoin (${escapeWaypoints.length} point${escapeWaypoints.length === 1 ? '' : 's'} placed)`
                   : 'Tap map to pin hazard'}
               </span>
             )}
+          </div>
+        )}
+
+        {/* Yellow Escape / Diversion Route Builder Bar */}
+        {gisToolMode === 'draw_escape_route' && currentRoute && (
+          <div className="bg-yellow-50 border-2 border-yellow-400 rounded-2xl p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+              <span className="text-xs font-black text-amber-950 uppercase tracking-wider">
+                🟨 Escape Route Builder:
+              </span>
+              <input
+                type="text"
+                value={escapeRouteName}
+                onChange={(e) => setEscapeRouteName(e.target.value)}
+                placeholder="Diversion name (e.g. A9 Closure via Village)"
+                className="px-3 py-1.5 text-xs font-bold bg-white border border-yellow-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-500 flex-1 min-w-[200px]"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={escapeWaypoints.length < 2 || isRoutingEscape}
+                onClick={() => handleSaveEscapeRoute(true)}
+                className="px-3.5 py-1.5 bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 text-slate-950 font-black text-xs rounded-xl border border-yellow-500 shadow-sm transition cursor-pointer"
+              >
+                {isRoutingEscape ? 'Snapping Roads...' : '✨ Auto-Draw Along Roads (Yellow)'}
+              </button>
+
+              <button
+                type="button"
+                disabled={escapeWaypoints.length < 2 || isRoutingEscape}
+                onClick={() => handleSaveEscapeRoute(false)}
+                className="px-3 py-1.5 bg-white hover:bg-slate-100 disabled:opacity-40 text-slate-800 font-bold text-xs rounded-xl border border-slate-300 transition cursor-pointer"
+              >
+                Save Manual Line
+              </button>
+
+              <button
+                type="button"
+                disabled={escapeWaypoints.length === 0}
+                onClick={() => setEscapeWaypoints((prev) => prev.slice(0, -1))}
+                className="px-2.5 py-1.5 bg-white hover:bg-slate-100 disabled:opacity-40 text-slate-700 font-bold text-xs rounded-xl border border-slate-300 cursor-pointer"
+              >
+                Undo
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setEscapeWaypoints([]);
+                  setGisToolMode('browse');
+                }}
+                className="px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
           </div>
         )}
 
