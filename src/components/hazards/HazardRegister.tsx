@@ -198,9 +198,9 @@ export default function HazardRegister() {
                   </div>
                   <button
                     onClick={() => setSelectedHazardForModal(h)}
-                    className="inline-flex items-center text-xs font-bold text-stagecoach-blue hover:text-blue-800"
+                    className="inline-flex items-center text-xs font-bold text-stagecoach-blue hover:text-blue-800 cursor-pointer"
                   >
-                    <span>View Dossier</span>
+                    <span>Edit / View Dossier</span>
                     <ExternalLink className="w-3.5 h-3.5 ml-1" />
                   </button>
                 </div>

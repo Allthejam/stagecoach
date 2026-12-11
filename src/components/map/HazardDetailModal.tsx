@@ -1,35 +1,165 @@
 "use client";
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouteContext } from '@/context/RouteContext';
 import { getRiskLevel } from '@/lib/calculations';
-import { 
-  X, 
-  AlertTriangle, 
-  MapPin, 
-  ShieldCheck, 
-  Gauge, 
-  Bus, 
-  Calendar, 
-  FileText, 
-  Trash2, 
-  Camera 
+import { compressImageFile } from '@/lib/storage';
+import {
+  HazardCategory,
+  HazardCoverageType,
+  HazardLikelihood,
+  HazardObservation,
+  HazardSeasonality,
+  HazardSeverity,
+} from '@/types/route';
+import {
+  X,
+  AlertTriangle,
+  MapPin,
+  ShieldCheck,
+  Gauge,
+  Bus,
+  Trash2,
+  Camera,
+  Pencil,
+  Save,
 } from 'lucide-react';
 
+const HAZARD_CATEGORIES: HazardCategory[] = [
+  'Low Bridge',
+  'Narrow Bridge',
+  'Tree Strike / Overhanging Foliage',
+  'School Zone / Pedestrian Density',
+  'Blind Corner / Narrow Carriageway',
+  'Tight Turning Radius',
+  'Turning Area (Reversing)',
+  'Steep Gradient / Poor Camber',
+  'Traffic Congestion / Unsignalised Junction',
+  'Roadworks / Temporary Diversion',
+  'Parked Vehicles / Bottleneck',
+  'Accident Zone',
+  'Flooding Area (Ford)',
+  'Level Crossing',
+  'Other Operational Hazard',
+];
+
 export default function HazardDetailModal() {
-  const { 
-    selectedHazardForModal, 
-    setSelectedHazardForModal, 
-    updateCurrentRoute, 
+  const {
+    selectedHazardForModal,
+    setSelectedHazardForModal,
+    updateCurrentRoute,
     showConfirmModal,
-    showToast 
+    showToast,
   } = useRouteContext();
+
+  const [isEditing, setIsEditing] = useState(false);
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState<HazardCategory>('Other Operational Hazard');
+  const [locationName, setLocationName] = useState('');
+  const [endLocationName, setEndLocationName] = useState('');
+  const [coverageType, setCoverageType] = useState<HazardCoverageType>('point');
+  const [seasonality, setSeasonality] = useState<HazardSeasonality>('all_year');
+  const [winterSeverity, setWinterSeverity] = useState<HazardSeverity>(4);
+  const [winterLikelihood, setWinterLikelihood] = useState<HazardLikelihood>(4);
+  const [severity, setSeverity] = useState<HazardSeverity>(3);
+  const [likelihood, setLikelihood] = useState<HazardLikelihood>(3);
+  const [residualSeverity, setResidualSeverity] = useState<HazardSeverity>(2);
+  const [residualLikelihood, setResidualLikelihood] = useState<HazardLikelihood>(2);
+  const [controlMeasures, setControlMeasures] = useState('');
+  const [speedLimitMph, setSpeedLimitMph] = useState<string>('');
+  const [assessorNotes, setAssessorNotes] = useState('');
+  const [prohibitDoubleDeck, setProhibitDoubleDeck] = useState(false);
+  const [prohibitCoach, setProhibitCoach] = useState(false);
+  const [photos, setPhotos] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!selectedHazardForModal) return;
+    const h = selectedHazardForModal;
+    setIsEditing(false);
+    setTitle(h.title || '');
+    setCategory(h.category || 'Other Operational Hazard');
+    setLocationName(h.locationName || '');
+    setEndLocationName(h.endLocationName || '');
+    setCoverageType(h.coverageType || 'point');
+    setSeasonality(h.seasonality || 'all_year');
+    setWinterSeverity(h.winterSeverity || 4);
+    setWinterLikelihood(h.winterLikelihood || 4);
+    setSeverity(h.severity || 3);
+    setLikelihood(h.likelihood || 3);
+    setResidualSeverity(h.residualSeverity || 2);
+    setResidualLikelihood(h.residualLikelihood || 2);
+    setControlMeasures(h.controlMeasures || h.controlMeasure || '');
+    setSpeedLimitMph(h.speedLimitMph !== undefined ? String(h.speedLimitMph) : '');
+    setAssessorNotes(h.assessorNotes || '');
+    setProhibitDoubleDeck(Boolean(h.vehicleRestrictions?.some((r) => r.includes('Double Deck'))));
+    setProhibitCoach(Boolean(h.vehicleRestrictions?.some((r) => r.includes('Coach'))));
+    setPhotos(h.photos || []);
+  }, [selectedHazardForModal]);
 
   if (!selectedHazardForModal) return null;
 
   const hazard = selectedHazardForModal;
-  const initialRisk = getRiskLevel(hazard.initialScore);
-  const residualRisk = getRiskLevel(hazard.residualScore);
+  const initialScore = isEditing ? severity * likelihood : hazard.initialScore;
+  const residualScore = isEditing ? residualSeverity * residualLikelihood : hazard.residualScore;
+  const residualRisk = getRiskLevel(residualScore);
+
+  const handlePhotoAdd = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      try {
+        const compressed = await compressImageFile(e.target.files[0]);
+        setPhotos((prev) => [...prev, compressed]);
+        showToast('Photo added');
+      } catch (err) {
+        console.error(err);
+      }
+    }
+  };
+
+  const handleSaveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || !locationName.trim()) {
+      showToast('Title and Location are required');
+      return;
+    }
+
+    const restrictions: string[] = [];
+    if (prohibitDoubleDeck) restrictions.push('Double Deck Vehicles Prohibited');
+    if (prohibitCoach) restrictions.push('Long Coaches (15m) Prohibited');
+
+    const updatedHazard: HazardObservation = {
+      ...hazard,
+      title: title.trim(),
+      category,
+      coverageType,
+      locationName: locationName.trim(),
+      endLocationName: coverageType === 'stretch' && endLocationName.trim() ? endLocationName.trim() : undefined,
+      seasonality,
+      winterSeverity: seasonality === 'winter_critical' ? winterSeverity : undefined,
+      winterLikelihood: seasonality === 'winter_critical' ? winterLikelihood : undefined,
+      winterScore: seasonality === 'winter_critical' ? winterSeverity * winterLikelihood : undefined,
+      severity,
+      likelihood,
+      initialScore: severity * likelihood,
+      residualSeverity,
+      residualLikelihood,
+      residualScore: residualSeverity * residualLikelihood,
+      controlMeasures: controlMeasures.trim() || 'Standard defensive driving and adherence to speed limit.',
+      controlMeasure: controlMeasures.trim() || undefined,
+      speedLimitMph: speedLimitMph.trim() !== '' ? Number(speedLimitMph) : undefined,
+      vehicleRestrictions: restrictions.length > 0 ? restrictions : undefined,
+      assessorNotes: assessorNotes.trim() || undefined,
+      photos,
+    };
+
+    updateCurrentRoute((prev) => ({
+      ...prev,
+      hazards: prev.hazards.map((h) => (h.id === updatedHazard.id ? updatedHazard : h)),
+    }));
+
+    setSelectedHazardForModal(updatedHazard);
+    setIsEditing(false);
+    showToast(`Updated hazard "${updatedHazard.title}"`);
+  };
 
   const handleDeleteHazard = () => {
     showConfirmModal({
@@ -51,7 +181,7 @@ export default function HazardDetailModal() {
   return (
     <div className="fixed inset-0 z-[10010] flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col border border-slate-200 overflow-hidden transform animate-in zoom-in-95 duration-200">
-        
+
         {/* Header */}
         <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between border-b border-slate-800">
           <div className="flex items-center space-x-3">
@@ -59,164 +189,471 @@ export default function HazardDetailModal() {
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center space-x-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-800 text-stagecoach-amber border border-slate-700">
-                  {hazard.category}
+                  {isEditing ? category : hazard.category}
                 </span>
                 <span className={`text-xs font-bold px-2 py-0.5 rounded ${residualRisk.badgeClass}`}>
-                  Residual Risk: {hazard.residualScore} ({residualRisk.level})
+                  Residual Risk: {residualScore} ({residualRisk.level})
                 </span>
               </div>
               <h3 className="text-base sm:text-lg font-bold text-white mt-1 leading-tight">
-                {hazard.title}
+                {isEditing ? `Editing: ${title || hazard.title}` : hazard.title}
               </h3>
             </div>
           </div>
-          <button
-            onClick={() => setSelectedHazardForModal(null)}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center space-x-1.5">
+            {!isEditing && (
+              <button
+                type="button"
+                onClick={() => setIsEditing(true)}
+                className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-stagecoach-amber hover:bg-amber-400 text-slate-950 text-xs font-black transition cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Edit Hazard</span>
+              </button>
+            )}
+            <button
+              onClick={() => setSelectedHazardForModal(null)}
+              className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
-        {/* Scrollable Body */}
-        <div className="p-5 sm:p-6 overflow-y-auto space-y-5 text-slate-800">
-          
-          {/* Location & GPS Info */}
-          <div className="flex items-start justify-between bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-            <div className="flex items-start space-x-2.5">
-              <MapPin className="w-5 h-5 text-stagecoach-blue flex-shrink-0 mt-0.5" />
+        {/* Body: Edit Form OR Read-only Dossier */}
+        {isEditing ? (
+          <form onSubmit={handleSaveEdit} className="p-5 sm:p-6 overflow-y-auto space-y-4 text-slate-800 text-xs sm:text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Exact Survey Location</p>
-                <p className="text-sm font-bold text-slate-900">{hazard.locationName}</p>
-                <p className="text-xs text-slate-500 font-mono mt-0.5">
-                  GPS: {hazard.lat.toFixed(5)}, {hazard.lng.toFixed(5)}
-                </p>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Hazard Title *</label>
+                <input
+                  type="text"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-stagecoach-blue focus:outline-none text-xs sm:text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Classification *</label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as HazardCategory)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-slate-50 focus:ring-2 focus:ring-stagecoach-blue focus:outline-none text-xs sm:text-sm"
+                >
+                  {HAZARD_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
               </div>
             </div>
-            {hazard.speedLimitMph && (
-              <div className="flex flex-col items-center bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 shadow-sm">
-                <Gauge className="w-4 h-4 text-slate-600 mb-0.5" />
-                <span className="text-xs font-extrabold text-slate-900">{hazard.speedLimitMph} MPH</span>
-                <span className="text-[9px] text-slate-400 font-medium">Advisory</span>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Location Reference *</label>
+                <input
+                  type="text"
+                  required
+                  value={locationName}
+                  onChange={(e) => setLocationName(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-stagecoach-blue focus:outline-none text-xs sm:text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Scope</label>
+                <select
+                  value={coverageType}
+                  onChange={(e) => setCoverageType(e.target.value as HazardCoverageType)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-slate-50 text-xs sm:text-sm"
+                >
+                  <option value="point">📍 Pinpoint Location</option>
+                  <option value="stretch">↔️ Road Stretch (2 Points)</option>
+                  <option value="entire_route">🛣️ Entire Route Corridor</option>
+                </select>
+              </div>
+            </div>
+
+            {coverageType === 'stretch' && (
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">End of Stretch Landmark</label>
+                <input
+                  type="text"
+                  value={endLocationName}
+                  onChange={(e) => setEndLocationName(e.target.value)}
+                  placeholder="End of stretch landmark..."
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs sm:text-sm"
+                />
+              </div>
+            )}
+
+            {/* Seasonal Risk Profile */}
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+              <label className="block text-xs font-bold text-slate-700 uppercase">Seasonal Risk Profile</label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {[
+                  { id: 'all_year', label: '📅 All-Year' },
+                  { id: 'winter_critical', label: '❄️ Winter Critical' },
+                  { id: 'summer_foliage', label: '🌿 Summer Foliage' },
+                  { id: 'wet_weather', label: '🌧️ Wet / Flood' },
+                ].map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setSeasonality(s.id as HazardSeasonality)}
+                    className={`px-2 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                      seasonality === s.id
+                        ? 'bg-slate-900 text-amber-400 border-slate-900'
+                        : 'bg-white text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+              {seasonality === 'winter_critical' && (
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+                  <span className="font-bold text-sky-900">❄️ Winter Score:</span>
+                  <select
+                    value={winterSeverity}
+                    onChange={(e) => setWinterSeverity(Number(e.target.value) as HazardSeverity)}
+                    className="px-2 py-1 rounded border border-sky-300 bg-white font-bold"
+                  >
+                    {[1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>Sev {v}</option>)}
+                  </select>
+                  <span>×</span>
+                  <select
+                    value={winterLikelihood}
+                    onChange={(e) => setWinterLikelihood(Number(e.target.value) as HazardLikelihood)}
+                    className="px-2 py-1 rounded border border-sky-300 bg-white font-bold"
+                  >
+                    {[1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>Lik {v}</option>)}
+                  </select>
+                  <span className="px-2 py-0.5 rounded bg-sky-700 text-white font-black">
+                    {winterSeverity * winterLikelihood}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Initial & Residual 5x5 Scores */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                <div className="flex items-center justify-between text-xs font-bold">
+                  <span>Initial Risk (5×5)</span>
+                  <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-800">{initialScore}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <label>
+                    <span className="text-[10px] text-slate-500 block">Severity</span>
+                    <select
+                      value={severity}
+                      onChange={(e) => setSeverity(Number(e.target.value) as HazardSeverity)}
+                      className="w-full px-2 py-1 border rounded-lg bg-white font-bold"
+                    >
+                      {[1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>{v}/5</option>)}
+                    </select>
+                  </label>
+                  <label>
+                    <span className="text-[10px] text-slate-500 block">Likelihood</span>
+                    <select
+                      value={likelihood}
+                      onChange={(e) => setLikelihood(Number(e.target.value) as HazardLikelihood)}
+                      className="w-full px-2 py-1 border rounded-lg bg-white font-bold"
+                    >
+                      {[1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>{v}/5</option>)}
+                    </select>
+                  </label>
+                </div>
+              </div>
+
+              <div className="p-3 bg-emerald-50/50 rounded-xl border border-emerald-200 space-y-2">
+                <div className="flex items-center justify-between text-xs font-bold">
+                  <span>Residual Risk (5×5)</span>
+                  <span className={`px-2 py-0.5 rounded ${residualRisk.badgeClass}`}>{residualScore}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <label>
+                    <span className="text-[10px] text-slate-500 block">Res. Severity</span>
+                    <select
+                      value={residualSeverity}
+                      onChange={(e) => setResidualSeverity(Number(e.target.value) as HazardSeverity)}
+                      className="w-full px-2 py-1 border rounded-lg bg-white font-bold"
+                    >
+                      {[1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>{v}/5</option>)}
+                    </select>
+                  </label>
+                  <label>
+                    <span className="text-[10px] text-slate-500 block">Res. Likelihood</span>
+                    <select
+                      value={residualLikelihood}
+                      onChange={(e) => setResidualLikelihood(Number(e.target.value) as HazardLikelihood)}
+                      className="w-full px-2 py-1 border rounded-lg bg-white font-bold"
+                    >
+                      {[1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>{v}/5</option>)}
+                    </select>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            {/* Control Measures */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Mandatory Driver & Operational Control Measures
+              </label>
+              <textarea
+                rows={3}
+                value={controlMeasures}
+                onChange={(e) => setControlMeasures(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-stagecoach-blue focus:outline-none text-xs sm:text-sm"
+              />
+            </div>
+
+            {/* Advisory Speed & Restrictions */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Advisory Speed Limit (MPH)</label>
+                <input
+                  type="number"
+                  min="5"
+                  max="70"
+                  placeholder="Optional"
+                  value={speedLimitMph}
+                  onChange={(e) => setSpeedLimitMph(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs sm:text-sm"
+                />
+              </div>
+              <div className="space-y-1.5 pt-2 sm:pt-4 text-xs">
+                <label className="flex items-center space-x-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={prohibitDoubleDeck}
+                    onChange={(e) => setProhibitDoubleDeck(e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  <span className="font-semibold">Prohibit Double Deck Vehicles</span>
+                </label>
+                <label className="flex items-center space-x-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={prohibitCoach}
+                    onChange={(e) => setProhibitCoach(e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  <span className="font-semibold">Prohibit Long Coaches (15m)</span>
+                </label>
+              </div>
+            </div>
+
+            {/* Assessor Notes */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Assessor Notes</label>
+              <input
+                type="text"
+                value={assessorNotes}
+                onChange={(e) => setAssessorNotes(e.target.value)}
+                placeholder="Optional field notes..."
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs sm:text-sm"
+              />
+            </div>
+
+            {/* Photos */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-bold text-slate-700 uppercase">Survey Photos ({photos.length})</label>
+                <label className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-[11px] font-bold text-slate-700 cursor-pointer">
+                  + Add Photo
+                  <input type="file" accept="image/*" onChange={handlePhotoAdd} className="hidden" />
+                </label>
+              </div>
+              {photos.length > 0 && (
+                <div className="grid grid-cols-3 gap-2">
+                  {photos.map((url, idx) => (
+                    <div key={idx} className="relative rounded-xl overflow-hidden border border-slate-200 aspect-video bg-slate-100">
+                      <img src={url} alt={`Photo ${idx + 1}`} className="w-full h-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => setPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                        className="absolute top-1 right-1 bg-red-600 text-white rounded-full w-5 h-5 text-[10px] font-bold flex items-center justify-center cursor-pointer"
+                        title="Remove photo"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-slate-200 flex items-center justify-end space-x-2">
+              <button
+                type="button"
+                onClick={() => setIsEditing(false)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center space-x-1.5 px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow cursor-pointer"
+              >
+                <Save className="w-4 h-4" />
+                <span>Save Updates</span>
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="p-5 sm:p-6 overflow-y-auto space-y-5 text-slate-800">
+            {/* Location & GPS Info */}
+            <div className="flex items-start justify-between bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <div className="flex items-start space-x-2.5">
+                <MapPin className="w-5 h-5 text-stagecoach-blue flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Exact Survey Location</p>
+                  <p className="text-sm font-bold text-slate-900">
+                    {hazard.locationName}
+                    {hazard.endLocationName ? ` → ${hazard.endLocationName}` : ''}
+                  </p>
+                  <p className="text-xs text-slate-500 font-mono mt-0.5">
+                    GPS: {hazard.lat.toFixed(5)}, {hazard.lng.toFixed(5)}
+                  </p>
+                </div>
+              </div>
+              {hazard.speedLimitMph && (
+                <div className="flex flex-col items-center bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 shadow-sm">
+                  <Gauge className="w-4 h-4 text-slate-600 mb-0.5" />
+                  <span className="text-xs font-extrabold text-slate-900">{hazard.speedLimitMph} MPH</span>
+                  <span className="text-[9px] text-slate-400 font-medium">Advisory</span>
+                </div>
+              )}
+            </div>
+
+            {/* 5x5 HSE Risk Matrix Comparison */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold text-slate-600 uppercase">Initial Inherent Risk</span>
+                  <span className="text-xs font-extrabold px-2 py-0.5 rounded bg-slate-200 text-slate-800">
+                    Score: {hazard.initialScore}
+                  </span>
+                </div>
+                <div className="text-xs text-slate-600 space-y-1">
+                  <div>Severity: <span className="font-semibold text-slate-900">{hazard.severity}/5</span></div>
+                  <div>Likelihood: <span className="font-semibold text-slate-900">{hazard.likelihood}/5</span></div>
+                  <div className="text-[11px] text-slate-500 italic">Pre-control operational baseline</div>
+                </div>
+              </div>
+
+              <div className={`p-3.5 rounded-xl border ${residualRisk.bgClass} ${residualRisk.borderClass}`}>
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold text-slate-900 uppercase">Residual Controlled Risk</span>
+                  <span className={`text-xs font-extrabold px-2 py-0.5 rounded ${residualRisk.badgeClass}`}>
+                    Score: {hazard.residualScore}
+                  </span>
+                </div>
+                <div className="text-xs text-slate-700 space-y-1">
+                  <div>Residual Severity: <span className="font-semibold text-slate-900">{hazard.residualSeverity}/5</span></div>
+                  <div>Residual Likelihood: <span className="font-semibold text-slate-900">{hazard.residualLikelihood}/5</span></div>
+                  <div className="text-[11px] font-semibold text-slate-800">{residualRisk.label}</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Control Measures */}
+            <div>
+              <div className="flex items-center space-x-2 text-xs font-bold uppercase text-slate-700 mb-1.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                <span>Mandatory Driver & Operational Control Measures</span>
+              </div>
+              <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-xl text-xs sm:text-sm text-slate-800 leading-relaxed font-medium">
+                {hazard.controlMeasures || hazard.controlMeasure || 'No specific control measures recorded.'}
+              </div>
+            </div>
+
+            {/* Vehicle Restrictions */}
+            {hazard.vehicleRestrictions && hazard.vehicleRestrictions.length > 0 && (
+              <div>
+                <div className="flex items-center space-x-2 text-xs font-bold uppercase text-slate-700 mb-1.5">
+                  <Bus className="w-4 h-4 text-stagecoach-blue" />
+                  <span>Vehicle Fleet Restrictions & Prohibitions</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {hazard.vehicleRestrictions.map((item, idx) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center px-2.5 py-1 bg-red-50 text-red-700 border border-red-200 rounded-lg text-xs font-semibold"
+                    >
+                      ⚠️ {item}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Photos */}
+            {hazard.photos && hazard.photos.length > 0 && (
+              <div>
+                <div className="flex items-center space-x-2 text-xs font-bold uppercase text-slate-700 mb-2">
+                  <Camera className="w-4 h-4 text-slate-600" />
+                  <span>Field Geotagged Survey Photos ({hazard.photos.length})</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {hazard.photos.map((url, idx) => (
+                    <div key={idx} className="relative rounded-xl overflow-hidden border border-slate-200 aspect-video bg-slate-100">
+                      <img
+                        src={url}
+                        alt={`Survey Hazard ${idx + 1}`}
+                        className="w-full h-full object-cover hover:scale-105 transition-transform duration-200"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Assessor Notes */}
+            {hazard.assessorNotes && (
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-600">
+                <span className="font-bold text-slate-800">Assessor Confidential Notes: </span>
+                {hazard.assessorNotes}
               </div>
             )}
           </div>
+        )}
 
-          {/* 5x5 HSE Risk Matrix Comparison */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* Initial Score */}
-            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs font-bold text-slate-600 uppercase">Initial Inherent Risk</span>
-                <span className="text-xs font-extrabold px-2 py-0.5 rounded bg-slate-200 text-slate-800">
-                  Score: {hazard.initialScore}
-                </span>
-              </div>
-              <div className="text-xs text-slate-600 space-y-1">
-                <div>Severity: <span className="font-semibold text-slate-900">{hazard.severity}/5</span></div>
-                <div>Likelihood: <span className="font-semibold text-slate-900">{hazard.likelihood}/5</span></div>
-                <div className="text-[11px] text-slate-500 italic">Pre-control operational baseline</div>
-              </div>
-            </div>
+        {/* Footer Actions (when not editing) */}
+        {!isEditing && (
+          <div className="bg-slate-50 px-5 py-3.5 border-t border-slate-200 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={handleDeleteHazard}
+              className="inline-flex items-center px-3 py-2 text-xs font-bold text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4 mr-1" />
+              Delete Hazard
+            </button>
 
-            {/* Residual Score */}
-            <div className={`p-3.5 rounded-xl border ${residualRisk.bgClass} ${residualRisk.borderClass}`}>
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs font-bold text-slate-900 uppercase">Residual Controlled Risk</span>
-                <span className={`text-xs font-extrabold px-2 py-0.5 rounded ${residualRisk.badgeClass}`}>
-                  Score: {hazard.residualScore}
-                </span>
-              </div>
-              <div className="text-xs text-slate-700 space-y-1">
-                <div>Residual Severity: <span className="font-semibold text-slate-900">{hazard.residualSeverity}/5</span></div>
-                <div>Residual Likelihood: <span className="font-semibold text-slate-900">{hazard.residualLikelihood}/5</span></div>
-                <div className="text-[11px] font-semibold text-slate-800">{residualRisk.label}</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Control Measures */}
-          <div>
-            <div className="flex items-center space-x-2 text-xs font-bold uppercase text-slate-700 mb-1.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>Mandatory Driver & Operational Control Measures</span>
-            </div>
-            <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-xl text-xs sm:text-sm text-slate-800 leading-relaxed font-medium">
-              {hazard.controlMeasures || 'No specific control measures recorded.'}
+            <div className="flex items-center space-x-2">
+              <button
+                type="button"
+                onClick={() => setIsEditing(true)}
+                className="inline-flex items-center space-x-1.5 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-xl shadow transition-colors cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Edit Hazard</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedHazardForModal(null)}
+                className="px-5 py-2 bg-stagecoach-navy hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow transition-colors cursor-pointer"
+              >
+                Close
+              </button>
             </div>
           </div>
-
-          {/* Vehicle Restrictions */}
-          {hazard.vehicleRestrictions && hazard.vehicleRestrictions.length > 0 && (
-            <div>
-              <div className="flex items-center space-x-2 text-xs font-bold uppercase text-slate-700 mb-1.5">
-                <Bus className="w-4 h-4 text-stagecoach-blue" />
-                <span>Vehicle Fleet Restrictions & Prohibitions</span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {hazard.vehicleRestrictions.map((item, idx) => (
-                  <span
-                    key={idx}
-                    className="inline-flex items-center px-2.5 py-1 bg-red-50 text-red-700 border border-red-200 rounded-lg text-xs font-semibold"
-                  >
-                    ⚠️ {item}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Photos */}
-          {hazard.photos && hazard.photos.length > 0 && (
-            <div>
-              <div className="flex items-center space-x-2 text-xs font-bold uppercase text-slate-700 mb-2">
-                <Camera className="w-4 h-4 text-slate-600" />
-                <span>Field Geotagged Survey Photos ({hazard.photos.length})</span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {hazard.photos.map((url, idx) => (
-                  <div key={idx} className="relative rounded-xl overflow-hidden border border-slate-200 aspect-video bg-slate-100">
-                    <img
-                      src={url}
-                      alt={`Survey Hazard ${idx + 1}`}
-                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-200"
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Assessor Notes */}
-          {hazard.assessorNotes && (
-            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-600">
-              <span className="font-bold text-slate-800">Assessor Confidential Notes: </span>
-              {hazard.assessorNotes}
-            </div>
-          )}
-        </div>
-
-        {/* Footer Actions */}
-        <div className="bg-slate-50 px-5 py-3.5 border-t border-slate-200 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={handleDeleteHazard}
-            className="inline-flex items-center px-3 py-2 text-xs font-bold text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
-          >
-            <Trash2 className="w-4 h-4 mr-1" />
-            Delete Hazard
-          </button>
-          
-          <button
-            type="button"
-            onClick={() => setSelectedHazardForModal(null)}
-            className="px-5 py-2 bg-stagecoach-navy hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow transition-colors"
-          >
-            Close Details
-          </button>
-        </div>
+        )}
 
       </div>
     </div>
