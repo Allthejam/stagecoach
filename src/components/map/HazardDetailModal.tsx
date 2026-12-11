@@ -28,6 +28,7 @@ import {
 const HAZARD_CATEGORIES: HazardCategory[] = [
   'Low Bridge',
   'Narrow Bridge',
+  'Weight Limit / Weak Bridge',
   'Tree Strike / Overhanging Foliage',
   'School Zone / Pedestrian Density',
   'Blind Corner / Narrow Carriageway',
@@ -67,6 +68,7 @@ export default function HazardDetailModal() {
   const [residualLikelihood, setResidualLikelihood] = useState<HazardLikelihood>(2);
   const [controlMeasures, setControlMeasures] = useState('');
   const [speedLimitMph, setSpeedLimitMph] = useState<string>('');
+  const [weightLimitTonnes, setWeightLimitTonnes] = useState<string>('');
   const [assessorNotes, setAssessorNotes] = useState('');
   const [prohibitDoubleDeck, setProhibitDoubleDeck] = useState(false);
   const [prohibitCoach, setProhibitCoach] = useState(false);
@@ -90,6 +92,7 @@ export default function HazardDetailModal() {
     setResidualLikelihood(h.residualLikelihood || 2);
     setControlMeasures(h.controlMeasures || h.controlMeasure || '');
     setSpeedLimitMph(h.speedLimitMph !== undefined ? String(h.speedLimitMph) : '');
+    setWeightLimitTonnes(h.weightLimitTonnes !== undefined ? String(h.weightLimitTonnes) : '');
     setAssessorNotes(h.assessorNotes || '');
     setProhibitDoubleDeck(Boolean(h.vehicleRestrictions?.some((r) => r.includes('Double Deck'))));
     setProhibitCoach(Boolean(h.vehicleRestrictions?.some((r) => r.includes('Coach'))));
@@ -146,6 +149,7 @@ export default function HazardDetailModal() {
       controlMeasures: controlMeasures.trim() || 'Standard defensive driving and adherence to speed limit.',
       controlMeasure: controlMeasures.trim() || undefined,
       speedLimitMph: speedLimitMph.trim() !== '' ? Number(speedLimitMph) : undefined,
+      weightLimitTonnes: weightLimitTonnes.trim() !== '' ? Number(weightLimitTonnes) : undefined,
       vehicleRestrictions: restrictions.length > 0 ? restrictions : undefined,
       assessorNotes: assessorNotes.trim() || undefined,
       photos,
@@ -411,19 +415,35 @@ export default function HazardDetailModal() {
               />
             </div>
 
-            {/* Advisory Speed & Restrictions */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Advisory Speed Limit (MPH)</label>
-                <input
-                  type="number"
-                  min="5"
-                  max="70"
-                  placeholder="Optional"
-                  value={speedLimitMph}
-                  onChange={(e) => setSpeedLimitMph(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs sm:text-sm"
-                />
+            {/* Advisory Speed, Weight Limit & Restrictions */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+              <div className="space-y-2">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Advisory Speed Limit (MPH)</label>
+                  <input
+                    type="number"
+                    min="5"
+                    max="70"
+                    step="5"
+                    placeholder="Optional (e.g. 5, 10, 15)"
+                    value={speedLimitMph}
+                    onChange={(e) => setSpeedLimitMph(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs sm:text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Weight Limit (Tonnes)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="60"
+                    step="0.5"
+                    placeholder="Optional (e.g. 7.5, 12, 18)"
+                    value={weightLimitTonnes}
+                    onChange={(e) => setWeightLimitTonnes(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs sm:text-sm"
+                  />
+                </div>
               </div>
               <div className="space-y-1.5 pt-2 sm:pt-4 text-xs">
                 <label className="flex items-center space-x-2 cursor-pointer">
@@ -521,11 +541,21 @@ export default function HazardDetailModal() {
                   </p>
                 </div>
               </div>
-              {hazard.speedLimitMph && (
-                <div className="flex flex-col items-center bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 shadow-sm">
-                  <Gauge className="w-4 h-4 text-slate-600 mb-0.5" />
-                  <span className="text-xs font-extrabold text-slate-900">{hazard.speedLimitMph} MPH</span>
-                  <span className="text-[9px] text-slate-400 font-medium">Advisory</span>
+              {(hazard.speedLimitMph || hazard.weightLimitTonnes) && (
+                <div className="flex items-center space-x-2">
+                  {hazard.weightLimitTonnes && (
+                    <div className="flex flex-col items-center bg-amber-50 px-2.5 py-1.5 rounded-lg border border-amber-200 shadow-sm">
+                      <span className="text-xs font-extrabold text-amber-900">{hazard.weightLimitTonnes}t</span>
+                      <span className="text-[9px] text-amber-700 font-medium">Max Weight</span>
+                    </div>
+                  )}
+                  {hazard.speedLimitMph && (
+                    <div className="flex flex-col items-center bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 shadow-sm">
+                      <Gauge className="w-4 h-4 text-slate-600 mb-0.5" />
+                      <span className="text-xs font-extrabold text-slate-900">{hazard.speedLimitMph} MPH</span>
+                      <span className="text-[9px] text-slate-400 font-medium">Advisory</span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

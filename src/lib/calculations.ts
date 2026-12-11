@@ -120,6 +120,10 @@ export function evaluateFleetCompatibility(
     if (hazard.category === 'Narrow Bridge' && (hazard.severity >= 3 || hazard.residualScore >= 9)) {
       warnings.push(`Narrow Bridge at ${hazard.locationName} — check vehicle width clearance (prefer <= 2.35m narrow/midi).`);
     }
+    if (hazard.category === 'Weight Limit / Weak Bridge') {
+      const limitStr = hazard.weightLimitTonnes ? ` (${hazard.weightLimitTonnes}t limit)` : '';
+      warnings.push(`Weight Limit / Weak Bridge at ${hazard.locationName}${limitStr} — verify gross vehicle weight and ${hazard.speedLimitMph ? `${hazard.speedLimitMph} mph` : '5–10 mph'} speed restriction.`);
+    }
     if (hazard.category === 'Blind Corner / Narrow Carriageway' && (hazard.severity >= 4 || hazard.residualScore >= 12)) {
       warnings.push(`Narrow carriageway at ${hazard.locationName} — restrict long/wide vehicles where passing bays are limited.`);
     }

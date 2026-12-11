@@ -73,14 +73,24 @@ const VEHICLE_CLASSES: VehicleClassSpec[] = [
     turningRadiusM: 11.0,
   },
   {
-    type: 'coach',
-    label: 'Intercity Coach',
-    models: 'Plaxton Elite / Volvo B11R',
-    heightM: 3.6,
+    type: 'coach_single_axle',
+    label: '2-Axle Coach (Single Rear Axle)',
+    models: 'Plaxton Leopard / Volvo B8R / Midi Coach',
+    heightM: 3.5,
     widthM: 2.55,
-    lengthM: 12.8,
-    standardLengths: [12.8, 13.8, 15.0],
-    turningRadiusM: 12.5,
+    lengthM: 12.2,
+    standardLengths: [10.0, 12.0, 12.8, 13.2],
+    turningRadiusM: 11.4,
+  },
+  {
+    type: 'coach_tri_axle',
+    label: 'Tri-Axle Coach (3-Axle Long / Heavy)',
+    models: 'Plaxton Elite i / Volvo B11RT / Van Hool',
+    heightM: 3.7,
+    widthM: 2.55,
+    lengthM: 15.0,
+    standardLengths: [13.8, 14.5, 15.0],
+    turningRadiusM: 12.8,
   },
   {
     type: 'articulated',
@@ -118,7 +128,8 @@ export default function FleetCompatibility() {
     single_decker: 10.8,
     double_decker: 10.9,
     electric_ev: 11.6,
-    coach: 12.8,
+    coach_single_axle: 12.0,
+    coach_tri_axle: 15.0,
     articulated: 18.0,
   });
 
@@ -458,8 +469,8 @@ export default function FleetCompatibility() {
             )}
           </div>
 
-          <h3 className="text-base font-bold text-slate-900">Single Decker & Coaches</h3>
-          <p className="text-xs text-slate-500 mt-1">Low-Entry (10.8m / 11.3m / 12.1m / 12.9m) & Coaches up to 15.0m</p>
+          <h3 className="text-base font-bold text-slate-900">Single Decker Buses & Coaches</h3>
+          <p className="text-xs text-slate-500 mt-1">Service Bus (10.8–12.9m) • 2-Axle Coach (10.0–13.2m) • Tri-Axle Coach (13.8–15.0m)</p>
 
           <div className="mt-4 pt-4 border-t border-slate-100 text-xs space-y-1.5 text-slate-600">
             <div>Route Max Width / Length: <strong className="text-slate-900">{maxWidthM}m / {maxLengthM}m</strong></div>

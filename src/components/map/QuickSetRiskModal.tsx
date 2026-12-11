@@ -26,6 +26,7 @@ const CATEGORIES: HazardCategory[] = [
   'Tree Strike / Overhanging Foliage',
   'Low Bridge',
   'Narrow Bridge',
+  'Weight Limit / Weak Bridge',
   'School Zone / Pedestrian Density',
   'Tight Turning Radius',
   'Turning Area (Reversing)',

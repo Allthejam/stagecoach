@@ -10,7 +10,15 @@ import {
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '@/lib/firebase';
 
-export type VehicleType = 'double_decker' | 'single_decker' | 'electric_ev' | 'midi_bus' | 'coach' | 'articulated';
+export type VehicleType =
+  | 'double_decker'
+  | 'single_decker'
+  | 'electric_ev'
+  | 'midi_bus'
+  | 'coach'
+  | 'coach_single_axle'
+  | 'coach_tri_axle'
+  | 'articulated';
 export type VehicleStatus = 'in_service' | 'maintenance' | 'reserve' | 'retired';
 
 export interface BusVehicle {
@@ -37,7 +45,9 @@ export const VEHICLE_TYPE_LABELS: Record<VehicleType, { label: string; badgeColo
   single_decker: { label: 'Single Decker', badgeColor: 'bg-blue-500/20 text-blue-300 border-blue-500/40' },
   electric_ev: { label: 'Electric EV', badgeColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' },
   midi_bus: { label: 'Midi Bus', badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/40' },
-  coach: { label: 'Intercity Coach', badgeColor: 'bg-purple-500/20 text-purple-300 border-purple-500/40' },
+  coach: { label: 'Coach (General)', badgeColor: 'bg-purple-500/20 text-purple-300 border-purple-500/40' },
+  coach_single_axle: { label: '2-Axle Coach (Single Rear)', badgeColor: 'bg-violet-500/20 text-violet-300 border-violet-500/40' },
+  coach_tri_axle: { label: 'Tri-Axle Coach (Long / Heavy)', badgeColor: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40' },
   articulated: { label: 'Articulated / Bendy', badgeColor: 'bg-rose-500/20 text-rose-300 border-rose-500/40' }
 };
 

@@ -10,6 +10,7 @@ import { AlertTriangle, Camera, X, ShieldCheck, Gauge, Bus, MapPin } from 'lucid
 const hazardCategories: HazardCategory[] = [
   'Low Bridge',
   'Narrow Bridge',
+  'Weight Limit / Weak Bridge',
   'Tree Strike / Overhanging Foliage',
   'School Zone / Pedestrian Density',
   'Blind Corner / Narrow Carriageway',
@@ -47,6 +48,7 @@ export default function AddHazardModal() {
   const [residualLikelihood, setResidualLikelihood] = useState<HazardLikelihood>(1);
   const [controlMeasures, setControlMeasures] = useState('');
   const [speedLimitMph, setSpeedLimitMph] = useState<number | ''>(20);
+  const [weightLimitTonnes, setWeightLimitTonnes] = useState<number | ''>('');
   const [assessorNotes, setAssessorNotes] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
   const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
@@ -72,6 +74,7 @@ export default function AddHazardModal() {
       setResidualSeverity(3);
       setResidualLikelihood(1);
       setSpeedLimitMph(20);
+      setWeightLimitTonnes('');
       setProhibitDoubleDeck(false);
       setProhibitCoach(false);
       setCoverageType(pendingEndCoords ? 'stretch' : 'point');
@@ -95,6 +98,11 @@ export default function AddHazardModal() {
     } else if (category === 'Narrow Bridge') {
       if (!controlMeasures) {
         setControlMeasures('Give way to oncoming traffic before bridge entry. Reduce speed to 10 mph, fold mirrors if required, and check parapet clearance.');
+      }
+    } else if (category === 'Weight Limit / Weak Bridge') {
+      setSpeedLimitMph(5);
+      if (!controlMeasures) {
+        setControlMeasures('Strict bridge weight limit & low speed restriction (5–10 mph). Do not exceed posted gross vehicle weight; single-vehicle crossing only.');
       }
     } else if (category === 'Accident Zone') {
       if (!controlMeasures) {
@@ -170,6 +178,7 @@ export default function AddHazardModal() {
       residualScore: residualScore,
       controlMeasures: controlMeasures.trim() || 'Standard defensive driving and adherence to speed limit.',
       speedLimitMph: speedLimitMph !== '' ? Number(speedLimitMph) : undefined,
+      weightLimitTonnes: weightLimitTonnes !== '' ? Number(weightLimitTonnes) : undefined,
       vehicleRestrictions: restrictions.length > 0 ? restrictions : undefined,
       photos: photos,
       assessorNotes: assessorNotes.trim() || undefined,
@@ -483,21 +492,71 @@ export default function AddHazardModal() {
             />
           </div>
 
-          {/* Speed Limit & Fleet Restrictions */}
+          {/* Speed Limit, Weight Limit & Fleet Restrictions */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Advisory Speed Limit (MPH)
-              </label>
-              <input
-                type="number"
-                min="5"
-                max="70"
-                step="5"
-                value={speedLimitMph}
-                onChange={(e) => setSpeedLimitMph(e.target.value === '' ? '' : Number(e.target.value))}
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-stagecoach-blue focus:outline-none text-xs sm:text-sm"
-              />
+            <div className="space-y-2">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Advisory Speed Limit (MPH)
+                </label>
+                <input
+                  type="number"
+                  min="5"
+                  max="70"
+                  step="5"
+                  value={speedLimitMph}
+                  onChange={(e) => setSpeedLimitMph(e.target.value === '' ? '' : Number(e.target.value))}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-stagecoach-blue focus:outline-none text-xs sm:text-sm"
+                />
+                <div className="flex flex-wrap gap-1 mt-1.5">
+                  {[5, 10, 15, 20, 30].map((mph) => (
+                    <button
+                      key={mph}
+                      type="button"
+                      onClick={() => setSpeedLimitMph(mph)}
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold border transition cursor-pointer ${
+                        speedLimitMph === mph
+                          ? 'bg-stagecoach-navy text-white border-stagecoach-navy'
+                          : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                      }`}
+                    >
+                      {mph} mph
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Bridge Weight Limit (Tonnes)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="60"
+                  step="0.5"
+                  placeholder="Optional (e.g. 7.5, 12, 18)"
+                  value={weightLimitTonnes}
+                  onChange={(e) => setWeightLimitTonnes(e.target.value === '' ? '' : Number(e.target.value))}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-stagecoach-blue focus:outline-none text-xs sm:text-sm"
+                />
+                <div className="flex flex-wrap gap-1 mt-1.5">
+                  {[7.5, 12, 18].map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setWeightLimitTonnes(t)}
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold border transition cursor-pointer ${
+                        weightLimitTonnes === t
+                          ? 'bg-amber-500 text-slate-950 border-amber-600'
+                          : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                      }`}
+                    >
+                      {t}t
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
 
             <div className="space-y-1.5 pt-1">

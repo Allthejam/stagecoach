@@ -235,6 +235,11 @@ export default function DriverFlashcard() {
                             🌧️ Wet / Flood
                           </span>
                         )}
+                        {hazard.weightLimitTonnes && (
+                          <span className="text-[10px] font-black px-1.5 py-0.2 bg-amber-400 text-slate-950 rounded font-mono">
+                            MAX {hazard.weightLimitTonnes}T
+                          </span>
+                        )}
                         {hazard.speedLimitMph && (
                           <span className="text-[10px] font-black px-1.5 py-0.2 bg-white text-slate-900 rounded font-mono">
                             MAX {hazard.speedLimitMph} MPH

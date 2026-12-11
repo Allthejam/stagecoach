@@ -22,6 +22,7 @@ export interface RouteStop {
 export type HazardCategory = 
   | 'Low Bridge'
   | 'Narrow Bridge'
+  | 'Weight Limit / Weak Bridge'
   | 'Tree Strike / Overhanging Foliage'
   | 'School Zone / Pedestrian Density'
   | 'Blind Corner / Narrow Carriageway'
@@ -66,6 +67,7 @@ export interface HazardObservation {
   riskDescription?: string;
   controlMeasure?: string;
   speedLimitMph?: number;
+  weightLimitTonnes?: number;
   vehicleRestrictions?: string[];
   photos?: string[];
   assessorNotes?: string;
