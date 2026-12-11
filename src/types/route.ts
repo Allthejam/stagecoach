@@ -21,27 +21,41 @@ export interface RouteStop {
 
 export type HazardCategory = 
   | 'Low Bridge'
+  | 'Narrow Bridge'
   | 'Tree Strike / Overhanging Foliage'
   | 'School Zone / Pedestrian Density'
   | 'Blind Corner / Narrow Carriageway'
   | 'Tight Turning Radius'
+  | 'Turning Area (Reversing)'
   | 'Steep Gradient / Poor Camber'
   | 'Traffic Congestion / Unsignalised Junction'
   | 'Roadworks / Temporary Diversion'
   | 'Parked Vehicles / Bottleneck'
+  | 'Accident Zone'
+  | 'Flooding Area (Ford)'
   | 'Level Crossing'
   | 'Other Operational Hazard';
 
 export type HazardSeverity = 1 | 2 | 3 | 4 | 5;
 export type HazardLikelihood = 1 | 2 | 3 | 4 | 5;
+export type HazardCoverageType = 'point' | 'stretch' | 'entire_route';
+export type HazardSeasonality = 'all_year' | 'winter_critical' | 'summer_foliage' | 'wet_weather';
 
 export interface HazardObservation {
   id: string;
   title: string;
   category: HazardCategory;
+  coverageType?: HazardCoverageType;
   lat: number;
   lng: number;
+  endLat?: number;
+  endLng?: number;
   locationName: string;
+  endLocationName?: string;
+  seasonality?: HazardSeasonality;
+  winterSeverity?: HazardSeverity;
+  winterLikelihood?: HazardLikelihood;
+  winterScore?: number;
   severity: HazardSeverity;
   likelihood: HazardLikelihood;
   initialScore: number;
@@ -60,6 +74,8 @@ export interface HazardObservation {
 
 export interface VehicleRestrictions {
   maxVehicleHeightM: number;
+  maxVehicleWidthM?: number;
+  maxVehicleLengthM?: number;
   doubleDeckerAllowed: boolean;
   coachAllowed: boolean;
   evAllowed: boolean;
@@ -171,4 +187,5 @@ export type GisToolMode =
   | 'drop_junction'
   | 'drop_roadworks'
   | 'drop_other'
-  | 'drop_hazard';
+  | 'drop_hazard'
+  | 'drop_hazard_stretch';

@@ -2,21 +2,25 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouteContext } from '@/context/RouteContext';
-import { HazardCategory, HazardObservation, HazardSeverity, HazardLikelihood } from '@/types/route';
+import { HazardCategory, HazardObservation, HazardSeverity, HazardLikelihood, HazardCoverageType, HazardSeasonality } from '@/types/route';
 import { getRiskLevel } from '@/lib/calculations';
 import { compressImageFile } from '@/lib/storage';
 import { AlertTriangle, Camera, X, ShieldCheck, Gauge, Bus, MapPin } from 'lucide-react';
 
 const hazardCategories: HazardCategory[] = [
   'Low Bridge',
+  'Narrow Bridge',
   'Tree Strike / Overhanging Foliage',
   'School Zone / Pedestrian Density',
   'Blind Corner / Narrow Carriageway',
   'Tight Turning Radius',
+  'Turning Area (Reversing)',
   'Steep Gradient / Poor Camber',
   'Traffic Congestion / Unsignalised Junction',
   'Roadworks / Temporary Diversion',
   'Parked Vehicles / Bottleneck',
+  'Accident Zone',
+  'Flooding Area (Ford)',
   'Level Crossing',
   'Other Operational Hazard',
 ];
@@ -26,6 +30,8 @@ export default function AddHazardModal() {
     isAddHazardModalOpen,
     setIsAddHazardModalOpen,
     pendingCoords,
+    pendingEndCoords,
+    setPendingEndCoords,
     updateCurrentRoute,
     showToast,
     setActiveTab,
@@ -47,11 +53,17 @@ export default function AddHazardModal() {
   
   const [prohibitDoubleDeck, setProhibitDoubleDeck] = useState(false);
   const [prohibitCoach, setProhibitCoach] = useState(false);
+  const [coverageType, setCoverageType] = useState<HazardCoverageType>('point');
+  const [endLocationName, setEndLocationName] = useState('');
+  const [seasonality, setSeasonality] = useState<HazardSeasonality>('all_year');
+  const [winterSeverity, setWinterSeverity] = useState<HazardSeverity>(4);
+  const [winterLikelihood, setWinterLikelihood] = useState<HazardLikelihood>(4);
 
   useEffect(() => {
     if (isAddHazardModalOpen) {
       setTitle('');
       setLocationName('');
+      setEndLocationName('');
       setControlMeasures('');
       setAssessorNotes('');
       setPhotos([]);
@@ -62,8 +74,12 @@ export default function AddHazardModal() {
       setSpeedLimitMph(20);
       setProhibitDoubleDeck(false);
       setProhibitCoach(false);
+      setCoverageType(pendingEndCoords ? 'stretch' : 'point');
+      setSeasonality('all_year');
+      setWinterSeverity(4);
+      setWinterLikelihood(4);
     }
-  }, [isAddHazardModalOpen]);
+  }, [isAddHazardModalOpen, pendingEndCoords]);
 
   // Auto-set category specific defaults
   useEffect(() => {
@@ -75,6 +91,22 @@ export default function AddHazardModal() {
     } else if (category === 'Tree Strike / Overhanging Foliage') {
       if (!controlMeasures) {
         setControlMeasures('Tree branch overhang at nearside. Reduce speed to 15 mph. Log council trimming request.');
+      }
+    } else if (category === 'Narrow Bridge') {
+      if (!controlMeasures) {
+        setControlMeasures('Give way to oncoming traffic before bridge entry. Reduce speed to 10 mph, fold mirrors if required, and check parapet clearance.');
+      }
+    } else if (category === 'Accident Zone') {
+      if (!controlMeasures) {
+        setControlMeasures('Known collision hotspot. Reduce speed, increase following distance, and maintain heightened observation on approach.');
+      }
+    } else if (category === 'Flooding Area (Ford)') {
+      if (!controlMeasures) {
+        setControlMeasures('Assess water depth via gauge post before entry. Do not enter if depth exceeds safe axle/exhaust limit; use diversion if flooded.');
+      }
+    } else if (category === 'Turning Area (Reversing)') {
+      if (!controlMeasures) {
+        setControlMeasures('Reversing manoeuvre required to turn vehicle. Use reversing camera, hazard lights, and banksman where available; check rear/nearside swing.');
       }
     }
   }, [category]);
@@ -103,19 +135,33 @@ export default function AddHazardModal() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !locationName.trim()) return;
+    const resolvedLocation =
+      coverageType === 'entire_route' && !locationName.trim()
+        ? 'Entire Route Corridor'
+        : locationName.trim();
+    if (!title.trim() || !resolvedLocation) return;
 
     const restrictions: string[] = [];
     if (prohibitDoubleDeck) restrictions.push('Double Deck Vehicles Prohibited');
     if (prohibitCoach) restrictions.push('Long Coaches (15m) Prohibited');
 
+    const winterScore = seasonality === 'winter_critical' ? winterSeverity * winterLikelihood : undefined;
+
     const newHazard: HazardObservation = {
       id: `haz-${Date.now().toString(36)}`,
       title: title.trim(),
       category: category,
+      coverageType,
       lat: pendingCoords[0],
       lng: pendingCoords[1],
-      locationName: locationName.trim(),
+      endLat: coverageType === 'stretch' && pendingEndCoords ? pendingEndCoords[0] : undefined,
+      endLng: coverageType === 'stretch' && pendingEndCoords ? pendingEndCoords[1] : undefined,
+      locationName: resolvedLocation,
+      endLocationName: coverageType === 'stretch' && endLocationName.trim() ? endLocationName.trim() : undefined,
+      seasonality,
+      winterSeverity: seasonality === 'winter_critical' ? winterSeverity : undefined,
+      winterLikelihood: seasonality === 'winter_critical' ? winterLikelihood : undefined,
+      winterScore,
       severity: severity,
       likelihood: likelihood,
       initialScore: initialScore,
@@ -135,6 +181,7 @@ export default function AddHazardModal() {
       hazards: [...prev.hazards, newHazard],
     }));
 
+    setPendingEndCoords(null);
     setIsAddHazardModalOpen(false);
     showToast(`Logged Hazard: "${newHazard.title}" (Residual Risk ${residualScore})`);
   };
@@ -181,6 +228,123 @@ export default function AddHazardModal() {
 
         {/* Scrollable Form Body */}
         <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-4 text-slate-800 text-xs sm:text-sm">
+
+          {/* Coverage Scope: Pinpoint vs 2-Point Stretch vs Entire Route */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              Hazard Coverage Scope
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { id: 'point', label: '📍 Pinpoint', desc: 'Single spot' },
+                { id: 'stretch', label: '↔️ Road Stretch', desc: 'Between 2 points' },
+                { id: 'entire_route', label: '🛣️ Entire Route', desc: 'Full corridor' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setCoverageType(opt.id as HazardCoverageType)}
+                  className={`p-2 rounded-xl border-2 text-left transition cursor-pointer ${
+                    coverageType === opt.id
+                      ? 'border-stagecoach-navy bg-blue-50 text-stagecoach-navy font-bold'
+                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300'
+                  }`}
+                >
+                  <div className="text-xs font-bold">{opt.label}</div>
+                  <div className="text-[10px] text-slate-500">{opt.desc}</div>
+                </button>
+              ))}
+            </div>
+
+            {coverageType === 'stretch' && (
+              <div className="mt-2 p-3 bg-amber-50 border border-amber-200 rounded-xl space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11px] font-bold text-amber-900">
+                    {pendingEndCoords
+                      ? `Stretch End GPS: ${pendingEndCoords[0].toFixed(5)}, ${pendingEndCoords[1].toFixed(5)}`
+                      : 'No end point picked yet — tap below to mark Start & End on map'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAddHazardModalOpen(false);
+                      setActiveTab('map');
+                      setGisToolMode('drop_hazard_stretch');
+                      showToast('Tap Point A (Start of hazard stretch) on the map');
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] cursor-pointer"
+                  >
+                    Pick 2 Points on Map
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={endLocationName}
+                  onChange={(e) => setEndLocationName(e.target.value)}
+                  placeholder="End of stretch landmark (e.g. Woodland Exit / Junction)"
+                  className="w-full px-3 py-1.5 border border-amber-300 rounded-lg bg-white text-xs focus:outline-none"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Seasonal Risk Profile */}
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
+            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+              Seasonal Risk Profile (Summer vs Winter)
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {[
+                { id: 'all_year', label: '📅 All-Year' },
+                { id: 'winter_critical', label: '❄️ Winter Critical' },
+                { id: 'summer_foliage', label: '🌿 Summer Foliage' },
+                { id: 'wet_weather', label: '🌧️ Wet / Flood' },
+              ].map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setSeasonality(s.id as HazardSeasonality)}
+                  className={`px-2 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                    seasonality === s.id
+                      ? 'bg-slate-900 text-amber-400 border-slate-900'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+
+            {seasonality === 'winter_critical' && (
+              <div className="bg-sky-50 border border-sky-200 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-sky-900">❄️ Winter Risk Override (vs Summer):</span>
+                <div className="flex items-center space-x-2">
+                  <select
+                    value={winterSeverity}
+                    onChange={(e) => setWinterSeverity(Number(e.target.value) as HazardSeverity)}
+                    className="px-2 py-1 rounded border border-sky-300 bg-white text-xs font-bold"
+                  >
+                    {[1, 2, 3, 4, 5].map((v) => (
+                      <option key={v} value={v}>Sev {v}</option>
+                    ))}
+                  </select>
+                  <span className="font-bold text-sky-700">×</span>
+                  <select
+                    value={winterLikelihood}
+                    onChange={(e) => setWinterLikelihood(Number(e.target.value) as HazardLikelihood)}
+                    className="px-2 py-1 rounded border border-sky-300 bg-white text-xs font-bold"
+                  >
+                    {[1, 2, 3, 4, 5].map((v) => (
+                      <option key={v} value={v}>Lik {v}</option>
+                    ))}
+                  </select>
+                  <span className="px-2 py-1 rounded bg-sky-700 text-white font-black">
+                    Winter: {winterSeverity * winterLikelihood}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
           
           {/* Category */}
           <div>

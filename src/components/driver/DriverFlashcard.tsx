@@ -2,34 +2,70 @@
 
 import React from 'react';
 import { useRouteContext } from '@/context/RouteContext';
+import { useFleetContext, VEHICLE_TYPE_LABELS } from '@/context/FleetContext';
+import { StopType } from '@/types/route';
 import { 
   AlertTriangle, 
   Printer, 
   MapPin, 
   ShieldCheck, 
-  Gauge, 
-  Clock, 
   Bus, 
-  Info 
+  CheckCircle2,
+  RefreshCw
 } from 'lucide-react';
+
+function getStopMeta(stopType: StopType): { icon: string; label: string } {
+  switch (stopType) {
+    case 'main_stop_time_point':
+      return { icon: '⏱️', label: 'Main Stop (Time Point)' };
+    case 'bus_stop_regular':
+    case 'bus_stop':
+      return { icon: '🚏', label: 'Bus Stop' };
+    case 'popup_stop':
+      return { icon: '🚧', label: 'Pop-up Stop (Temp)' };
+    case 'junction':
+      return { icon: '🚦', label: 'Critical Junction' };
+    case 'roadworks_long_term':
+    case 'roadworks':
+      return { icon: '🏗️', label: 'Roadworks' };
+    case 'other':
+    default:
+      return { icon: '📍', label: 'Operational Point' };
+  }
+}
 
 export default function DriverFlashcard() {
   const { currentRoute } = useRouteContext();
+  const { buses } = useFleetContext();
 
   if (!currentRoute) return null;
+
+  const stops = currentRoute.stops || [];
+  const hazards = currentRoute.hazards || [];
+  const vr = currentRoute.vehicleRestrictions;
+
+  const recommendedBuses = buses.filter((b) => vr?.recommendedVehicleIds?.includes(b.id));
+  const backupBuses = buses.filter((b) => vr?.backupVehicleIds?.includes(b.id));
+  const recommendedTypes = vr?.recommendedVehicleTypes || [];
+  const backupTypes = vr?.backupVehicleTypes || [];
+
+  const statusText = (currentRoute.governance?.status || currentRoute.status || 'DRAFT')
+    .toString()
+    .replace(/_/g, ' ')
+    .toUpperCase();
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-6 pb-24 md:pb-12">
       
       {/* Top Action Bar */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h2 className="text-xl sm:text-2xl font-black text-slate-900">Driver Cab Safety Flashcard</h2>
           <p className="text-xs sm:text-sm text-slate-500">Official Stagecoach Pre-Service Route Briefing Notice</p>
         </div>
         <button
           onClick={() => window.print()}
-          className="inline-flex items-center px-4 py-2 bg-stagecoach-navy hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-md transition-colors"
+          className="inline-flex items-center px-4 py-2 bg-stagecoach-navy hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-md transition-colors cursor-pointer"
         >
           <Printer className="w-4 h-4 mr-1.5" />
           <span>Print / Export Cab Notice</span>
@@ -42,7 +78,7 @@ export default function DriverFlashcard() {
         {/* Route Header */}
         <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b-2 border-slate-800">
           <div className="flex items-center space-x-4">
-            <div className="w-16 h-16 rounded-2xl bg-stagecoach-amber text-slate-950 flex items-center justify-center font-black text-3xl shadow-xl">
+            <div className="w-16 h-16 rounded-2xl bg-stagecoach-amber text-slate-950 flex items-center justify-center font-black text-2xl sm:text-3xl shadow-xl px-2">
               {currentRoute.routeNumber}
             </div>
             <div>
@@ -60,8 +96,10 @@ export default function DriverFlashcard() {
 
           <div className="bg-slate-900 border border-slate-700 px-4 py-2.5 rounded-xl text-right">
             <div className="text-[10px] text-slate-400 uppercase font-bold">RRA Status</div>
-            <div className="text-sm font-black text-emerald-400">
-              APPROVED & ACTIVE
+            <div className={`text-sm font-black ${
+              statusText === 'APPROVED' ? 'text-emerald-400' : 'text-amber-400'
+            }`}>
+              {statusText}
             </div>
             <div className="text-[10px] text-slate-400">Review: {currentRoute.reviewDate}</div>
           </div>
@@ -78,82 +116,192 @@ export default function DriverFlashcard() {
           </div>
         </div>
 
+        {/* Cleared Fleet Vehicles & Allocation */}
+        {(recommendedBuses.length > 0 || backupBuses.length > 0 || recommendedTypes.length > 0 || backupTypes.length > 0 || vr?.recommendedReason || vr?.backupReason) && (
+          <div className="space-y-3 pt-2">
+            <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center space-x-1.5">
+              <Bus className="w-3.5 h-3.5 text-stagecoach-amber" />
+              <span>Cleared Fleet & Vehicle Allocation</span>
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {/* Recommended Primary */}
+              <div className="bg-emerald-950/30 border border-emerald-500/40 rounded-2xl p-4 space-y-2">
+                <div className="flex items-center space-x-1.5 text-xs font-black text-emerald-400 uppercase">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Recommended (Primary)</span>
+                </div>
+                {(recommendedTypes.length > 0 || recommendedBuses.length > 0) && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {recommendedTypes.map((t) => (
+                      <span key={t} className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200 border border-emerald-500/30">
+                        {VEHICLE_TYPE_LABELS[t as keyof typeof VEHICLE_TYPE_LABELS]?.label || t}
+                      </span>
+                    ))}
+                    {recommendedBuses.map((b) => (
+                      <span key={b.id} className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-600 text-white">
+                        #{b.fleetNumber} ({b.registration})
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {vr?.recommendedReason && (
+                  <p className="text-xs text-slate-300 leading-relaxed">{vr.recommendedReason}</p>
+                )}
+              </div>
+
+              {/* Backup 2nd Option */}
+              {(backupBuses.length > 0 || backupTypes.length > 0 || vr?.backupReason) && (
+                <div className="bg-amber-950/30 border border-amber-500/40 rounded-2xl p-4 space-y-2">
+                  <div className="flex items-center space-x-1.5 text-xs font-black text-amber-400 uppercase">
+                    <RefreshCw className="w-4 h-4" />
+                    <span>Backup (2nd Option)</span>
+                  </div>
+                  {(backupTypes.length > 0 || backupBuses.length > 0) && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {backupTypes.map((t) => (
+                        <span key={t} className="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-500/30">
+                          {VEHICLE_TYPE_LABELS[t as keyof typeof VEHICLE_TYPE_LABELS]?.label || t}
+                        </span>
+                      ))}
+                      {backupBuses.map((b) => (
+                        <span key={b.id} className="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-500 text-slate-950">
+                          #{b.fleetNumber} ({b.registration})
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {vr?.backupReason && (
+                    <p className="text-xs text-slate-300 leading-relaxed">{vr.backupReason}</p>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Top Route Hazards & Critical Action Points */}
         <div className="space-y-3">
           <h3 className="text-xs font-black uppercase tracking-wider text-slate-400">
-            Critical Corridor Hazards & Advisory Actions
+            Critical Corridor Hazards & Advisory Actions ({hazards.length})
           </h3>
 
-          <div className="grid grid-cols-1 gap-3">
-            {currentRoute.hazards.map((hazard, idx) => (
-              <div
-                key={hazard.id}
-                className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
-              >
-                <div className="flex items-start space-x-3 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-red-600/20 text-red-400 border border-red-500/30 flex items-center justify-center font-black text-sm flex-shrink-0 mt-0.5">
-                    {idx + 1}
-                  </div>
-                  <div>
-                    <div className="flex items-center space-x-2">
-                      <span className="text-[11px] font-bold text-stagecoach-amber uppercase">
-                        {hazard.category}
-                      </span>
-                      {hazard.speedLimitMph && (
-                        <span className="text-[10px] font-black px-1.5 py-0.2 bg-white text-slate-900 rounded font-mono">
-                          MAX {hazard.speedLimitMph} MPH
+          {hazards.length === 0 ? (
+            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 text-xs text-slate-400 flex items-center space-x-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>No hazards logged on this route yet.</span>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3">
+              {hazards.map((hazard, idx) => (
+                <div
+                  key={hazard.id}
+                  className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+                >
+                  <div className="flex items-start space-x-3 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-red-600/20 text-red-400 border border-red-500/30 flex items-center justify-center font-black text-sm flex-shrink-0 mt-0.5">
+                      {idx + 1}
+                    </div>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-bold text-stagecoach-amber uppercase">
+                          {hazard.category}
                         </span>
-                      )}
-                    </div>
-                    <div className="text-sm font-bold text-white mt-0.5">{hazard.title}</div>
-                    <div className="text-xs text-slate-400 flex items-center space-x-1 mt-0.5">
-                      <MapPin className="w-3 h-3 text-slate-500" />
-                      <span>{hazard.locationName}</span>
+                        <span className="text-[10px] font-black px-1.5 py-0.2 bg-red-500/20 text-red-300 border border-red-500/30 rounded">
+                          Risk {hazard.residualScore || hazard.initialScore}
+                        </span>
+                        {hazard.coverageType === 'stretch' && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.2 bg-orange-500/20 text-orange-300 border border-orange-500/30 rounded">
+                            ↔️ Road Stretch
+                          </span>
+                        )}
+                        {hazard.coverageType === 'entire_route' && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.2 bg-purple-500/20 text-purple-300 border border-purple-500/30 rounded">
+                            🛣️ Entire Route
+                          </span>
+                        )}
+                        {hazard.seasonality === 'winter_critical' && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.2 bg-sky-500/20 text-sky-300 border border-sky-500/30 rounded">
+                            ❄️ Winter Risk {hazard.winterScore || hazard.initialScore}
+                          </span>
+                        )}
+                        {hazard.seasonality === 'summer_foliage' && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.2 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded">
+                            🌿 Summer Foliage
+                          </span>
+                        )}
+                        {hazard.seasonality === 'wet_weather' && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.2 bg-blue-500/20 text-blue-300 border border-blue-500/30 rounded">
+                            🌧️ Wet / Flood
+                          </span>
+                        )}
+                        {hazard.speedLimitMph && (
+                          <span className="text-[10px] font-black px-1.5 py-0.2 bg-white text-slate-900 rounded font-mono">
+                            MAX {hazard.speedLimitMph} MPH
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-sm font-bold text-white mt-0.5">{hazard.title}</div>
+                      <div className="text-xs text-slate-400 flex items-center space-x-1 mt-0.5">
+                        <MapPin className="w-3 h-3 text-slate-500" />
+                        <span>
+                          {hazard.locationName}
+                          {hazard.endLocationName ? ` → ${hazard.endLocationName}` : ''}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="sm:max-w-xs w-full bg-slate-950 p-2.5 rounded-xl border border-slate-800 text-xs text-slate-300">
-                  <div className="text-[10px] font-bold text-emerald-400 uppercase mb-0.5">Action:</div>
-                  <p className="line-clamp-2">{hazard.controlMeasures}</p>
+                  <div className="sm:max-w-xs w-full bg-slate-950 p-2.5 rounded-xl border border-slate-800 text-xs text-slate-300">
+                    <div className="text-[10px] font-bold text-emerald-400 uppercase mb-0.5">Action / Control:</div>
+                    <p>{hazard.controlMeasures || hazard.controlMeasure || 'Proceed with caution.'}</p>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Route Stops & Operational Timings */}
         <div className="space-y-3 pt-4 border-t border-slate-800">
           <h3 className="text-xs font-black uppercase tracking-wider text-slate-400">
-            Route Stops, Temporary Works & Dwell Baselines
+            Route Stops, Temporary Works & Dwell Baselines ({stops.length})
           </h3>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {currentRoute.stops.map((stop) => (
-              <div
-                key={stop.id}
-                className="bg-slate-900/60 border border-slate-800 p-3 rounded-xl flex items-center justify-between text-xs"
-              >
-                <div className="flex items-center space-x-2.5 min-w-0">
-                  <span className="text-lg">
-                    {stop.stopType === 'bus_stop' && '🚏'}
-                    {stop.stopType === 'popup_stop' && '🚧'}
-                    {stop.stopType === 'junction' && '🚦'}
-                    {stop.stopType === 'roadworks' && '🏗️'}
-                    {stop.stopType === 'other' && '📍'}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="font-bold text-white truncate">{stop.name}</p>
-                    <p className="text-[10px] text-slate-400 capitalize">{stop.stopType.replace('_', ' ')}</p>
+          {stops.length === 0 ? (
+            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 text-xs text-slate-400">
+              No stops logged on this route yet.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {stops.map((stop, idx) => {
+                const meta = getStopMeta(stop.stopType);
+                return (
+                  <div
+                    key={stop.id}
+                    className="bg-slate-900/60 border border-slate-800 p-3 rounded-xl flex items-center justify-between text-xs gap-2"
+                  >
+                    <div className="flex items-center space-x-2.5 min-w-0">
+                      <span className="text-lg shrink-0">{meta.icon}</span>
+                      <div className="min-w-0">
+                        <p className="font-bold text-white truncate">
+                          {idx + 1}. {stop.name}
+                        </p>
+                        <p className="text-[10px] text-slate-400">{meta.label}</p>
+                        {stop.notes && (
+                          <p className="text-[10px] text-slate-500 truncate italic">{stop.notes}</p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="text-right flex-shrink-0">
+                      <span className="font-mono font-bold text-stagecoach-amber">{stop.dwellMinutes ?? 1} min</span>
+                      <p className="text-[9px] text-slate-500">Dwell</p>
+                    </div>
                   </div>
-                </div>
-                <div className="text-right flex-shrink-0">
-                  <span className="font-mono font-bold text-stagecoach-amber">{stop.dwellMinutes} min</span>
-                  <p className="text-[9px] text-slate-500">Dwell</p>
-                </div>
-              </div>
-            ))}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Flashcard Footer */}

@@ -145,9 +145,42 @@ export default function HazardRegister() {
                     {h.title}
                   </h4>
 
+                  {(h.coverageType === 'stretch' || h.coverageType === 'entire_route' || (h.seasonality && h.seasonality !== 'all_year')) && (
+                    <div className="flex flex-wrap gap-1.5 mt-1.5">
+                      {h.coverageType === 'stretch' && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-orange-100 text-orange-800 border border-orange-200">
+                          ↔️ Road Stretch
+                        </span>
+                      )}
+                      {h.coverageType === 'entire_route' && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-800 border border-purple-200">
+                          🛣️ Entire Route
+                        </span>
+                      )}
+                      {h.seasonality === 'winter_critical' && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-sky-100 text-sky-900 border border-sky-200">
+                          ❄️ Winter Risk: {h.winterScore || h.initialScore}
+                        </span>
+                      )}
+                      {h.seasonality === 'summer_foliage' && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">
+                          🌿 Summer Foliage
+                        </span>
+                      )}
+                      {h.seasonality === 'wet_weather' && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200">
+                          🌧️ Wet / Flood
+                        </span>
+                      )}
+                    </div>
+                  )}
+
                   <div className="flex items-center space-x-1.5 text-xs text-slate-500 mt-1.5">
                     <MapPin className="w-3.5 h-3.5 text-stagecoach-blue flex-shrink-0" />
-                    <span className="truncate">{h.locationName}</span>
+                    <span className="truncate">
+                      {h.locationName}
+                      {h.endLocationName ? ` → ${h.endLocationName}` : ''}
+                    </span>
                   </div>
 
                   <div className="mt-3 bg-emerald-50/60 p-2.5 rounded-xl border border-emerald-100 text-xs text-slate-700">

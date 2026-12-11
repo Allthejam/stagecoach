@@ -9,7 +9,7 @@ import { FileText, Printer, Download, Bus, ShieldCheck } from 'lucide-react';
 
 export default function ReportsPage() {
   const { isAuthenticated, loading } = useAuthContext();
-  const { currentRoute, routes } = useRouteContext();
+  const { currentRoute, currentRouteId, routes, selectRoute } = useRouteContext();
 
   if (loading) {
     return (
@@ -42,14 +42,30 @@ export default function ReportsPage() {
             </div>
           </div>
 
-          <button
-            onClick={() => window.print()}
-            disabled={!currentRoute}
-            className="inline-flex items-center space-x-2 px-4 py-2.5 bg-stagecoach-amber hover:bg-amber-500 text-slate-950 font-black text-xs rounded-xl shadow-lg transition cursor-pointer disabled:opacity-40"
-          >
-            <Printer className="w-4 h-4" />
-            <span>Print A4 Dossier</span>
-          </button>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {routes.length > 0 && (
+              <select
+                value={currentRouteId}
+                onChange={(e) => selectRoute(e.target.value)}
+                className="bg-slate-950 border border-slate-700 text-white text-xs font-bold px-3 py-2.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-stagecoach-amber max-w-[220px]"
+              >
+                {routes.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    Rte {r.routeNumber} - {r.routeTitle}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <button
+              onClick={() => window.print()}
+              disabled={!currentRoute}
+              className="inline-flex items-center space-x-2 px-4 py-2.5 bg-stagecoach-amber hover:bg-amber-500 text-slate-950 font-black text-xs rounded-xl shadow-lg transition cursor-pointer disabled:opacity-40"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Print A4 Dossier</span>
+            </button>
+          </div>
         </div>
 
         {currentRoute ? (

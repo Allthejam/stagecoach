@@ -51,6 +51,7 @@ export default function LeafletMap() {
     tileLayer,
     setTileLayer,
     setPendingCoords,
+    setPendingEndCoords,
     setPendingStopType,
     setIsAddStopModalOpen,
     setIsAddHazardModalOpen,
@@ -83,6 +84,7 @@ export default function LeafletMap() {
   const [isLocating, setIsLocating] = useState(false);
   const [mapSearchQuery, setMapSearchQuery] = useState('');
   const [isSearchingLocation, setIsSearchingLocation] = useState(false);
+  const [stretchStartCoord, setStretchStartCoord] = useState<[number, number] | null>(null);
 
   const handleSearchLocation = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -354,8 +356,20 @@ export default function LeafletMap() {
         setPendingStopType(type);
         setIsAddStopModalOpen(true);
       } else if (gisToolMode === 'drop_hazard') {
+        setPendingEndCoords(null);
         setPendingCoords(coord);
         setIsAddHazardModalOpen(true);
+      } else if (gisToolMode === 'drop_hazard_stretch') {
+        if (!stretchStartCoord) {
+          setStretchStartCoord(coord);
+          showToast('📍 Stretch Start marked — now tap Point B (End of hazard stretch) on the map');
+        } else {
+          setPendingCoords(stretchStartCoord);
+          setPendingEndCoords(coord);
+          setStretchStartCoord(null);
+          setGisToolMode('browse');
+          setIsAddHazardModalOpen(true);
+        }
       }
     };
 
@@ -363,7 +377,7 @@ export default function LeafletMap() {
     return () => {
       map.off('click', handleClick);
     };
-  }, [gisToolMode, addPathPoint, setPendingCoords, setPendingStopType, setIsAddStopModalOpen, setIsAddHazardModalOpen, showToast]);
+  }, [gisToolMode, stretchStartCoord, addPathPoint, setPendingCoords, setPendingEndCoords, setPendingStopType, setIsAddStopModalOpen, setIsAddHazardModalOpen, setGisToolMode, showToast]);
 
   // Render Path & Markers
   useEffect(() => {
@@ -510,6 +524,47 @@ export default function LeafletMap() {
 
       const marker = L.marker([hazard.lat, hazard.lng], { icon: hazardIcon }).addTo(markersGroup);
 
+      if (hazard.coverageType === 'stretch' && hazard.endLat !== undefined && hazard.endLng !== undefined) {
+        const stretchLine = L.polyline(
+          [
+            [hazard.lat, hazard.lng],
+            [hazard.endLat, hazard.endLng],
+          ],
+          {
+            color: isHighRisk ? '#dc2626' : '#ea580c',
+            weight: 8,
+            opacity: 0.78,
+            dashArray: '10, 8',
+          }
+        ).addTo(markersGroup);
+        stretchLine.bindPopup(
+          `<div style="font-family:inherit;font-size:12px;"><strong>↔️ ${hazard.title}</strong><br/>${hazard.locationName}${hazard.endLocationName ? ` → ${hazard.endLocationName}` : ''}</div>`
+        );
+
+        const endIcon = L.divIcon({
+          className: 'custom-hazard-marker',
+          html: `<div class="flex items-center justify-center w-6 h-6 rounded-full bg-orange-600 text-white shadow-lg border-2 border-white text-[10px] font-black">END</div>`,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12],
+        });
+        L.marker([hazard.endLat, hazard.endLng], { icon: endIcon }).addTo(markersGroup);
+      }
+
+      const scopeBadge =
+        hazard.coverageType === 'stretch'
+          ? '↔️ Road Stretch'
+          : hazard.coverageType === 'entire_route'
+          ? '🛣️ Entire Route'
+          : '';
+      const seasonBadge =
+        hazard.seasonality === 'winter_critical'
+          ? `❄️ Winter Risk: ${hazard.winterScore || hazard.initialScore}`
+          : hazard.seasonality === 'summer_foliage'
+          ? '🌿 Summer Foliage'
+          : hazard.seasonality === 'wet_weather'
+          ? '🌧️ Wet / Flood'
+          : '';
+
       const popupDiv = document.createElement('div');
       popupDiv.style.fontFamily = 'inherit';
       popupDiv.style.minWidth = '240px';
@@ -533,7 +588,8 @@ export default function LeafletMap() {
           </span>
         </div>
         <div style="font-weight: 800; font-size: 13px; color: #0f172a; line-height: 1.3;">${hazard.title}</div>
-        <div style="font-size: 11px; color: #475569; margin-top: 2px;">📍 ${hazard.locationName}</div>
+        ${scopeBadge || seasonBadge ? `<div style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px;">${scopeBadge ? `<span style="font-size:10px;font-weight:700;background:#ffedd5;color:#9a3412;padding:1px 6px;border-radius:6px;">${scopeBadge}</span>` : ''}${seasonBadge ? `<span style="font-size:10px;font-weight:700;background:#e0f2fe;color:#075985;padding:1px 6px;border-radius:6px;">${seasonBadge}</span>` : ''}</div>` : ''}
+        <div style="font-size: 11px; color: #475569; margin-top: 2px;">📍 ${hazard.locationName}${hazard.endLocationName ? ` → ${hazard.endLocationName}` : ''}</div>
         ${hazard.riskDescription ? `<div style="font-size: 11px; color: #991b1b; margin-top: 4px;"><strong>Risk:</strong> ${hazard.riskDescription}</div>` : ''}
         <div style="font-size: 11px; color: #15803d; margin-top: 4px; font-weight: 600;">
           🛡️ <strong>Control:</strong> ${hazard.controlMeasure || hazard.controlMeasures}
@@ -1011,6 +1067,7 @@ export default function LeafletMap() {
               <button
                 type="button"
                 onClick={() => {
+                  setStretchStartCoord(null);
                   setGisToolMode(gisToolMode === 'drop_hazard' ? 'browse' : 'drop_hazard');
                   if (gisToolMode !== 'drop_hazard') {
                     showToast('Tap map to pin a 5x5 route hazard');
@@ -1024,6 +1081,26 @@ export default function LeafletMap() {
               >
                 <AlertTriangle className="w-3.5 h-3.5" />
                 <span>+ Pin Hazard</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setStretchStartCoord(null);
+                  setGisToolMode(gisToolMode === 'drop_hazard_stretch' ? 'browse' : 'drop_hazard_stretch');
+                  if (gisToolMode !== 'drop_hazard_stretch') {
+                    showToast('Tap Point A (Start of hazard stretch) on the map');
+                  }
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition cursor-pointer ${
+                  gisToolMode === 'drop_hazard_stretch'
+                    ? 'bg-orange-600 text-white shadow ring-2 ring-orange-300'
+                    : 'bg-orange-50 text-orange-800 border border-orange-200 hover:bg-orange-100'
+                }`}
+                title="Mark a hazard stretch between 2 points (e.g. woodland trees, narrow single-track)"
+              >
+                <span>↔️</span>
+                <span>+ Stretch Hazard</span>
               </button>
             </div>
 
@@ -1053,6 +1130,10 @@ export default function LeafletMap() {
                   ? 'Tap map to place missing stop & set dwell time'
                   : gisToolMode === 'draw_path'
                   ? 'Tap map to extend route line'
+                  : gisToolMode === 'drop_hazard_stretch'
+                  ? stretchStartCoord
+                    ? 'Now tap Point B (End of stretch) on the map'
+                    : 'Tap Point A (Start of stretch) on the map'
                   : 'Tap map to pin hazard'}
               </span>
             )}

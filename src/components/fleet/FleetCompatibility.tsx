@@ -15,17 +15,76 @@ import {
   RefreshCw,
   FileText,
   Sparkles,
+  Ruler,
 } from 'lucide-react';
 
 type AllocationTier = 'none' | 'recommended' | 'backup';
 
-const VEHICLE_CLASSES: { type: VehicleType; label: string; typicalHeight: string }[] = [
-  { type: 'single_decker', label: 'Single Decker', typicalHeight: '~3.0m' },
-  { type: 'midi_bus', label: 'Midi Bus', typicalHeight: '~2.9m' },
-  { type: 'double_decker', label: 'Double Decker', typicalHeight: '~4.3m' },
-  { type: 'electric_ev', label: 'Electric EV', typicalHeight: '~3.2m' },
-  { type: 'coach', label: 'Intercity Coach', typicalHeight: '~3.6m' },
-  { type: 'articulated', label: 'Articulated / Bendy', typicalHeight: '~3.2m' },
+interface VehicleClassSpec {
+  type: VehicleType;
+  label: string;
+  models: string;
+  heightM: number;
+  widthM: number;
+  lengthM: number;
+  turningRadiusM: number;
+}
+
+const VEHICLE_CLASSES: VehicleClassSpec[] = [
+  {
+    type: 'midi_bus',
+    label: 'Midi Bus (Narrow Road)',
+    models: 'Optare Solo SR / ADL E200 8.9m',
+    heightM: 2.9,
+    widthM: 2.33,
+    lengthM: 8.8,
+    turningRadiusM: 9.2,
+  },
+  {
+    type: 'single_decker',
+    label: 'Single Decker',
+    models: 'ADL Enviro200 MMC / Volvo B8RLE',
+    heightM: 3.0,
+    widthM: 2.47,
+    lengthM: 11.8,
+    turningRadiusM: 11.2,
+  },
+  {
+    type: 'double_decker',
+    label: 'Double Decker',
+    models: 'ADL Enviro400 MMC / City',
+    heightM: 4.3,
+    widthM: 2.55,
+    lengthM: 10.9,
+    turningRadiusM: 10.8,
+  },
+  {
+    type: 'electric_ev',
+    label: 'Electric EV',
+    models: 'BYD ADL E200EV / Yutong E12',
+    heightM: 3.2,
+    widthM: 2.50,
+    lengthM: 11.6,
+    turningRadiusM: 11.0,
+  },
+  {
+    type: 'coach',
+    label: 'Intercity Coach',
+    models: 'Plaxton Elite / Volvo B11R',
+    heightM: 3.6,
+    widthM: 2.55,
+    lengthM: 15.0,
+    turningRadiusM: 12.5,
+  },
+  {
+    type: 'articulated',
+    label: 'Articulated / Bendy',
+    models: 'Mercedes Citaro G / Volvo 7900A',
+    heightM: 3.2,
+    widthM: 2.55,
+    lengthM: 18.0,
+    turningRadiusM: 12.8,
+  },
 ];
 
 export default function FleetCompatibility() {
@@ -41,6 +100,10 @@ export default function FleetCompatibility() {
   const [recommendedReason, setRecommendedReason] = useState('');
   const [backupReason, setBackupReason] = useState('');
   const [engineeringNotes, setEngineeringNotes] = useState('');
+  const [maxHeightM, setMaxHeightM] = useState<number>(4.4);
+  const [maxWidthM, setMaxWidthM] = useState<number>(2.55);
+  const [maxLengthM, setMaxLengthM] = useState<number>(15.0);
+  const [minTurningM, setMinTurningM] = useState<number>(12.5);
   const [fleetSearch, setFleetSearch] = useState('');
   const [depotOnlyFilter, setDepotOnlyFilter] = useState(true);
 
@@ -54,6 +117,10 @@ export default function FleetCompatibility() {
     setRecommendedReason(vr.recommendedReason || '');
     setBackupReason(vr.backupReason || '');
     setEngineeringNotes(vr.notes || '');
+    setMaxHeightM(vr.maxVehicleHeightM ?? 4.4);
+    setMaxWidthM(vr.maxVehicleWidthM ?? 2.55);
+    setMaxLengthM(vr.maxVehicleLengthM ?? 15.0);
+    setMinTurningM(vr.minTurningRadiusM ?? 12.5);
   }, [currentRoute?.id]);
 
   const filteredBuses = useMemo(() => {
@@ -76,7 +143,13 @@ export default function FleetCompatibility() {
 
   if (!currentRoute || !restrictions) return null;
 
-  const compatibility = evaluateFleetCompatibility(currentRoute.hazards, restrictions);
+  const compatibility = evaluateFleetCompatibility(currentRoute.hazards, {
+    ...restrictions,
+    maxVehicleHeightM: maxHeightM,
+    maxVehicleWidthM: maxWidthM,
+    maxVehicleLengthM: maxLengthM,
+    minTurningRadiusM: minTurningM,
+  });
 
   const getBusTier = (busId: string): AllocationTier => {
     if (recommendedIds.includes(busId)) return 'recommended';
@@ -116,11 +189,37 @@ export default function FleetCompatibility() {
     );
   };
 
+  const applyClearancePreset = (preset: 'narrow' | 'standard' | 'full') => {
+    if (preset === 'narrow') {
+      setMaxHeightM(3.2);
+      setMaxWidthM(2.35);
+      setMaxLengthM(9.5);
+      setMinTurningM(9.5);
+      showToast('Applied Narrow Rural Road limits (Max W: 2.35m, L: 9.5m)');
+    } else if (preset === 'standard') {
+      setMaxHeightM(3.5);
+      setMaxWidthM(2.50);
+      setMaxLengthM(12.0);
+      setMinTurningM(11.5);
+      showToast('Applied Standard Single-Deck limits (Max W: 2.50m, L: 12.0m)');
+    } else {
+      setMaxHeightM(4.4);
+      setMaxWidthM(2.55);
+      setMaxLengthM(15.0);
+      setMinTurningM(12.5);
+      showToast('Applied Full Fleet limits (Max H: 4.4m, W: 2.55m, L: 15.0m)');
+    }
+  };
+
   const handleSaveAllocation = () => {
     updateCurrentRoute((prev) => ({
       ...prev,
       vehicleRestrictions: {
         ...prev.vehicleRestrictions,
+        maxVehicleHeightM: Number(maxHeightM) || 4.4,
+        maxVehicleWidthM: Number(maxWidthM) || 2.55,
+        maxVehicleLengthM: Number(maxLengthM) || 15.0,
+        minTurningRadiusM: Number(minTurningM) || 12.5,
         recommendedVehicleIds: recommendedIds,
         recommendedVehicleTypes: recommendedTypes,
         recommendedReason: recommendedReason.trim(),
@@ -135,10 +234,18 @@ export default function FleetCompatibility() {
     );
   };
 
-  const isBusHeightRisk = (bus: BusVehicle) => {
-    if (!compatibility.doubleDeckerSafe && bus.vehicleType === 'double_decker') return true;
-    if (restrictions.maxVehicleHeightM && bus.heightM > restrictions.maxVehicleHeightM) return true;
-    return false;
+  const getDimensionRisks = (heightM: number, widthM: number, lengthM: number, isDoubleDecker?: boolean) => {
+    const risks: string[] = [];
+    if ((!compatibility.doubleDeckerSafe && isDoubleDecker) || (maxHeightM && heightM > maxHeightM)) {
+      risks.push(`Height (${heightM}m > ${maxHeightM}m)`);
+    }
+    if (maxWidthM && widthM > maxWidthM) {
+      risks.push(`Width (${widthM}m > ${maxWidthM}m)`);
+    }
+    if (maxLengthM && lengthM > maxLengthM) {
+      risks.push(`Length (${lengthM}m > ${maxLengthM}m)`);
+    }
+    return risks;
   };
 
   return (
@@ -151,13 +258,13 @@ export default function FleetCompatibility() {
             <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-stagecoach-blue text-xs font-black uppercase">
               Route {currentRoute.routeNumber}
             </span>
-            <span className="text-xs text-slate-500 font-semibold">Fleet Compatibility & Bridge Clearances</span>
+            <span className="text-xs text-slate-500 font-semibold">Fleet Compatibility & Dimensional Clearances</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-1">
             Vehicle Allocation & Engineering Safety
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Select Recommended (Primary) and Backup (2nd Option) fleet vehicles for this route and record your operational reasons.
+            Set route height, width & length limits for narrow roads, select Recommended & Backup fleet, and record reasons.
           </p>
         </div>
 
@@ -169,6 +276,96 @@ export default function FleetCompatibility() {
           <Save className="w-4 h-4" />
           <span>Save Fleet Clearance</span>
         </button>
+      </div>
+
+      {/* Route Dimensional Clearance Limits (Height, Width, Length) */}
+      <div className="bg-slate-900 text-white p-5 sm:p-6 rounded-2xl border border-slate-800 shadow-lg space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm sm:text-base font-black flex items-center space-x-2 text-white">
+              <Ruler className="w-4 h-4 text-stagecoach-amber" />
+              <span>Route Road Clearance Limits (Height / Width / Length)</span>
+            </h3>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Set maximum vehicle dimensions for this route. Any bus or class exceeding these limits will be flagged.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => applyClearancePreset('narrow')}
+              className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[11px] font-bold cursor-pointer"
+            >
+              Narrow Rural Road
+            </button>
+            <button
+              type="button"
+              onClick={() => applyClearancePreset('standard')}
+              className="px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-[11px] font-bold cursor-pointer"
+            >
+              Standard Single Deck
+            </button>
+            <button
+              type="button"
+              onClick={() => applyClearancePreset('full')}
+              className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-[11px] font-bold cursor-pointer"
+            >
+              Full Fleet
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Max Height (m)</label>
+            <input
+              type="number"
+              step="0.05"
+              min="2.0"
+              max="5.0"
+              value={maxHeightM}
+              onChange={(e) => setMaxHeightM(parseFloat(e.target.value) || 0)}
+              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm font-black text-white focus:outline-none focus:border-amber-400"
+            />
+          </div>
+          <div className="bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Max Width (m)</label>
+            <input
+              type="number"
+              step="0.01"
+              min="1.8"
+              max="3.0"
+              value={maxWidthM}
+              onChange={(e) => setMaxWidthM(parseFloat(e.target.value) || 0)}
+              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm font-black text-amber-300 focus:outline-none focus:border-amber-400"
+            />
+          </div>
+          <div className="bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Max Length (m)</label>
+            <input
+              type="number"
+              step="0.1"
+              min="5.0"
+              max="20.0"
+              value={maxLengthM}
+              onChange={(e) => setMaxLengthM(parseFloat(e.target.value) || 0)}
+              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm font-black text-sky-300 focus:outline-none focus:border-amber-400"
+            />
+          </div>
+          <div className="bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Turning Radius (m)</label>
+            <input
+              type="number"
+              step="0.5"
+              min="6.0"
+              max="20.0"
+              value={minTurningM}
+              onChange={(e) => setMinTurningM(parseFloat(e.target.value) || 0)}
+              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm font-black text-white focus:outline-none focus:border-amber-400"
+            />
+          </div>
+        </div>
       </div>
 
       {/* Warning Alert Banner if prohibited */}
@@ -191,7 +388,7 @@ export default function FleetCompatibility() {
 
         {/* Double Decker Bus */}
         <div className={`p-6 rounded-2xl border-2 transition-all ${
-          compatibility.doubleDeckerSafe
+          compatibility.doubleDeckerSafe && maxHeightM >= 4.3 && maxWidthM >= 2.55
             ? 'bg-white border-emerald-200 shadow-sm'
             : 'bg-red-50/50 border-red-300 shadow-md'
         }`}>
@@ -199,7 +396,7 @@ export default function FleetCompatibility() {
             <div className="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center text-stagecoach-blue font-black text-2xl">
               🚌
             </div>
-            {compatibility.doubleDeckerSafe ? (
+            {compatibility.doubleDeckerSafe && maxHeightM >= 4.3 && maxWidthM >= 2.55 ? (
               <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
                 <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" />
                 Cleared
@@ -213,10 +410,10 @@ export default function FleetCompatibility() {
           </div>
 
           <h3 className="text-base font-bold text-slate-900">Double Decker Vehicles</h3>
-          <p className="text-xs text-slate-500 mt-1">Alexander Dennis Enviro400 MMC / EV (Height ~4.3m)</p>
+          <p className="text-xs text-slate-500 mt-1">ADL Enviro400 MMC (H: 4.3m • W: 2.55m • L: 10.9m)</p>
 
           <div className="mt-4 pt-4 border-t border-slate-100 text-xs space-y-1.5 text-slate-600">
-            <div>Max Bridge Clearance: <strong className="text-slate-900">{restrictions.maxVehicleHeightM}m</strong></div>
+            <div>Route Max Height / Width: <strong className="text-slate-900">{maxHeightM}m / {maxWidthM}m</strong></div>
             <div>Overhead Foliage: <strong className={compatibility.doubleDeckerSafe ? 'text-emerald-700' : 'text-red-700'}>
               {compatibility.doubleDeckerSafe ? 'Acceptable' : 'Foliage / Arch Risk'}
             </strong></div>
@@ -225,7 +422,7 @@ export default function FleetCompatibility() {
 
         {/* Single Decker / Coaches */}
         <div className={`p-6 rounded-2xl border-2 transition-all ${
-          compatibility.coachSafe
+          compatibility.coachSafe && maxWidthM >= 2.47 && maxLengthM >= 11.8
             ? 'bg-white border-emerald-200 shadow-sm'
             : 'bg-amber-50/50 border-amber-300 shadow-md'
         }`}>
@@ -233,7 +430,7 @@ export default function FleetCompatibility() {
             <div className="w-12 h-12 rounded-xl bg-indigo-100 flex items-center justify-center text-indigo-700 font-black text-2xl">
               🚐
             </div>
-            {compatibility.coachSafe ? (
+            {compatibility.coachSafe && maxWidthM >= 2.47 && maxLengthM >= 11.8 ? (
               <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
                 <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" />
                 Cleared
@@ -241,23 +438,23 @@ export default function FleetCompatibility() {
             ) : (
               <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
                 <AlertTriangle className="w-3.5 h-3.5 mr-1 text-amber-600" />
-                Caution
+                Width / Length Caution
               </span>
             )}
           </div>
 
           <h3 className="text-base font-bold text-slate-900">Single Decker & 15m Coaches</h3>
-          <p className="text-xs text-slate-500 mt-1">Enviro200 / Volvo B8RLE / Plaxton Elite</p>
+          <p className="text-xs text-slate-500 mt-1">Enviro200 (W: 2.47m • L: 11.8m) / Elite (W: 2.55m • L: 15.0m)</p>
 
           <div className="mt-4 pt-4 border-t border-slate-100 text-xs space-y-1.5 text-slate-600">
-            <div>Turning Radius Requirement: <strong className="text-slate-900">{restrictions.minTurningRadiusM || 12.5}m</strong></div>
-            <div>Axle Clearance: <strong className="text-emerald-700">Cleared</strong></div>
+            <div>Route Max Width / Length: <strong className="text-slate-900">{maxWidthM}m / {maxLengthM}m</strong></div>
+            <div>Turning Radius Requirement: <strong className="text-slate-900">{minTurningM}m</strong></div>
           </div>
         </div>
 
-        {/* Zero-Emission Battery EV */}
+        {/* Midi / Narrow Road & EV */}
         <div className={`p-6 rounded-2xl border-2 transition-all ${
-          compatibility.evSafe
+          maxWidthM >= 2.33 && maxLengthM >= 8.8
             ? 'bg-white border-emerald-200 shadow-sm'
             : 'bg-amber-50/50 border-amber-300 shadow-md'
         }`}>
@@ -265,25 +462,18 @@ export default function FleetCompatibility() {
             <div className="w-12 h-12 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-700 font-black text-2xl">
               ⚡
             </div>
-            {compatibility.evSafe ? (
-              <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
-                <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" />
-                EV Certified
-              </span>
-            ) : (
-              <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
-                <AlertTriangle className="w-3.5 h-3.5 mr-1 text-amber-600" />
-                Review
-              </span>
-            )}
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
+              <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" />
+              Narrow-Road Ready
+            </span>
           </div>
 
-          <h3 className="text-base font-bold text-slate-900">Zero-Emission Battery Electric</h3>
-          <p className="text-xs text-slate-500 mt-1">BYD / ADL Electric & Yutong E12</p>
+          <h3 className="text-base font-bold text-slate-900">Midi Bus & Zero-Emission EV</h3>
+          <p className="text-xs text-slate-500 mt-1">Solo SR / E200 Short (W: 2.33m • L: 8.8m) / EV (W: 2.50m • L: 11.6m)</p>
 
           <div className="mt-4 pt-4 border-t border-slate-100 text-xs space-y-1.5 text-slate-600">
             <div>Max Axle Load: <strong className="text-slate-900">{restrictions.maxAxleWeightTonnes || 18.0} Tonnes</strong></div>
-            <div>Regen Gradient Clearance: <strong className="text-emerald-700">Suitable</strong></div>
+            <div>Narrow Carriageway Fit: <strong className="text-emerald-700">Optimal (2.33m wide)</strong></div>
           </div>
         </div>
 
@@ -298,7 +488,7 @@ export default function FleetCompatibility() {
               <span>1. Select Recommended & Backup Vehicle Classes</span>
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Mark which vehicle classes are <strong>Recommended (Primary)</strong> or allowed as a <strong>2nd Option (Backup)</strong> on Route {currentRoute.routeNumber}.
+              Populated with typical UK bus Height, Width & Length. Mark classes as <strong>Recommended</strong> or <strong>Backup</strong>.
             </p>
           </div>
           <div className="flex items-center space-x-2 text-[11px] font-bold">
@@ -314,7 +504,7 @@ export default function FleetCompatibility() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {VEHICLE_CLASSES.map((vc) => {
             const tier = getClassTier(vc.type);
-            const isBlocked = vc.type === 'double_decker' && !compatibility.doubleDeckerSafe;
+            const dimRisks = getDimensionRisks(vc.heightM, vc.widthM, vc.lengthM, vc.type === 'double_decker');
             return (
               <div
                 key={vc.type}
@@ -329,11 +519,33 @@ export default function FleetCompatibility() {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="text-xs font-black text-slate-900">{vc.label}</div>
-                    <div className="text-[11px] text-slate-500">Typical Height {vc.typicalHeight}</div>
+                    <div className="text-[10px] text-slate-500">{vc.models}</div>
+                    <div className="flex flex-wrap gap-1.5 mt-1.5 text-[10px] font-bold">
+                      <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+                        H: {vc.heightM}m
+                      </span>
+                      <span className={`px-1.5 py-0.5 rounded border ${
+                        vc.widthM > maxWidthM
+                          ? 'bg-red-50 border-red-200 text-red-700'
+                          : 'bg-white border-slate-200 text-slate-700'
+                      }`}>
+                        W: {vc.widthM}m
+                      </span>
+                      <span className={`px-1.5 py-0.5 rounded border ${
+                        vc.lengthM > maxLengthM
+                          ? 'bg-red-50 border-red-200 text-red-700'
+                          : 'bg-white border-slate-200 text-slate-700'
+                      }`}>
+                        L: {vc.lengthM}m
+                      </span>
+                    </div>
                   </div>
-                  {isBlocked && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-100 text-red-700 border border-red-200">
-                      Hazard Risk
+                  {dimRisks.length > 0 && (
+                    <span
+                      className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-100 text-red-700 border border-red-200 shrink-0"
+                      title={dimRisks.join(', ')}
+                    >
+                      Exceeds Limit
                     </span>
                   )}
                 </div>
@@ -435,7 +647,12 @@ export default function FleetCompatibility() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[380px] overflow-y-auto pr-1">
             {filteredBuses.map((bus) => {
               const tier = getBusTier(bus.id);
-              const heightRisk = isBusHeightRisk(bus);
+              const dimRisks = getDimensionRisks(
+                bus.heightM,
+                bus.widthM,
+                bus.lengthM,
+                bus.vehicleType === 'double_decker'
+              );
               const typeMeta = VEHICLE_TYPE_LABELS[bus.vehicleType];
               return (
                 <div
@@ -457,14 +674,17 @@ export default function FleetCompatibility() {
                         </span>
                       </div>
                       <p className="text-xs text-slate-600 font-medium truncate mt-0.5">{bus.makeModel}</p>
-                      <p className="text-[10px] text-slate-400">
-                        {typeMeta?.label || bus.vehicleType} • H: {bus.heightM}m • L: {bus.lengthM}m • {bus.seatingCapacity} seats
+                      <p className="text-[10px] text-slate-500 font-semibold mt-0.5">
+                        {typeMeta?.label || bus.vehicleType} • H: {bus.heightM}m • W: {bus.widthM}m • L: {bus.lengthM}m • {bus.seatingCapacity} seats
                       </p>
                     </div>
 
-                    {heightRisk && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-100 text-red-700 border border-red-200 shrink-0">
-                        Height Risk
+                    {dimRisks.length > 0 && (
+                      <span
+                        className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-100 text-red-700 border border-red-200 shrink-0"
+                        title={dimRisks.join(', ')}
+                      >
+                        Size Risk
                       </span>
                     )}
                   </div>
@@ -527,7 +747,7 @@ export default function FleetCompatibility() {
             rows={4}
             value={recommendedReason}
             onChange={(e) => setRecommendedReason(e.target.value)}
-            placeholder="e.g. Short-wheelbase single deckers / midi buses safely clear all passing places on narrow sections and maintain required overhead clearance under low trees/bridges..."
+            placeholder="e.g. Narrow 2.33m midi buses safely clear all passing places on single-track sections and maintain required overhead clearance..."
             className="w-full text-xs sm:text-sm p-3 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
           />
         </div>
@@ -546,7 +766,7 @@ export default function FleetCompatibility() {
             rows={4}
             value={backupReason}
             onChange={(e) => setBackupReason(e.target.value)}
-            placeholder="e.g. Standard 11.8m single decker permitted as backup during peak cover or maintenance, provided speed is reduced to 15 mph through narrow sections and driver uses designated passing bays..."
+            placeholder="e.g. Standard 11.8m single decker permitted as backup during peak cover or maintenance, provided speed is reduced to 15 mph through narrow sections..."
             className="w-full text-xs sm:text-sm p-3 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
           />
         </div>

@@ -115,6 +115,8 @@ interface RouteContextType {
   // Pending placement coordinates for modals
   pendingCoords: [number, number] | null;
   setPendingCoords: (coords: [number, number] | null) => void;
+  pendingEndCoords: [number, number] | null;
+  setPendingEndCoords: (coords: [number, number] | null) => void;
   pendingStopType: StopType | null;
   setPendingStopType: (type: StopType | null) => void;
   
@@ -168,6 +170,7 @@ export function RouteProvider({ children }: { children: ReactNode }) {
   const [selectedGarageFilter, setSelectedGarageFilterState] = useState<string>('');
   
   const [pendingCoords, setPendingCoords] = useState<[number, number] | null>(null);
+  const [pendingEndCoords, setPendingEndCoords] = useState<[number, number] | null>(null);
   const [pendingStopType, setPendingStopType] = useState<StopType | null>(null);
   const [isAddStopModalOpen, setIsAddStopModalOpen] = useState(false);
   const [isAddHazardModalOpen, setIsAddHazardModalOpen] = useState(false);
@@ -1038,6 +1041,8 @@ export function RouteProvider({ children }: { children: ReactNode }) {
         resetToCleanSlate,
         pendingCoords,
         setPendingCoords,
+        pendingEndCoords,
+        setPendingEndCoords,
         pendingStopType,
         setPendingStopType,
         isAddStopModalOpen,

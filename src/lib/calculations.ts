@@ -117,6 +117,12 @@ export function evaluateFleetCompatibility(
       doubleDeckerSafe = false;
       warnings.push(`Low Bridge at ${hazard.locationName} prohibits Double Deck vehicles.`);
     }
+    if (hazard.category === 'Narrow Bridge' && (hazard.severity >= 3 || hazard.residualScore >= 9)) {
+      warnings.push(`Narrow Bridge at ${hazard.locationName} — check vehicle width clearance (prefer <= 2.35m narrow/midi).`);
+    }
+    if (hazard.category === 'Blind Corner / Narrow Carriageway' && (hazard.severity >= 4 || hazard.residualScore >= 12)) {
+      warnings.push(`Narrow carriageway at ${hazard.locationName} — restrict long/wide vehicles where passing bays are limited.`);
+    }
     if (hazard.category === 'Tree Strike / Overhanging Foliage' && (hazard.severity >= 4 || hazard.residualScore >= 12)) {
       warnings.push(`Severe foliage at ${hazard.locationName} poses high upper-deck strike risk.`);
     }
