@@ -88,37 +88,135 @@ export default function LeafletMap() {
   const [escapeWaypoints, setEscapeWaypoints] = useState<[number, number][]>([]);
   const [escapeRouteName, setEscapeRouteName] = useState('Emergency Road-Closure Diversion');
   const [isRoutingEscape, setIsRoutingEscape] = useState(false);
+  const [isDrivingEscapeRoute, setIsDrivingEscapeRoute] = useState(false);
+  const escapeWatchIdRef = useRef<number | null>(null);
+  const escapeLastCoordRef = useRef<[number, number] | null>(null);
 
-  const handleSaveEscapeRoute = async (autoSnapRoads: boolean) => {
-    if (escapeWaypoints.length < 2 || !currentRoute) {
-      showToast('Tap at least 2 points on the map (Diversion Start & Rejoin)');
+  const stopDrivingEscapeGps = () => {
+    if (escapeWatchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.clearWatch(escapeWatchIdRef.current);
+      escapeWatchIdRef.current = null;
+    }
+    escapeLastCoordRef.current = null;
+    setIsDrivingEscapeRoute(false);
+    releaseWakeLock();
+  };
+
+  const handleStartDriveEscapeRoute = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      showToast('Geolocation is not supported in this browser.');
+      return;
+    }
+    if (isDrivingEscapeRoute) {
+      stopDrivingEscapeGps();
+      showToast(`Paused driving escape capture (${escapeWaypoints.length} GPS points captured)`);
       return;
     }
 
+    setEscapeWaypoints([]);
+    escapeLastCoordRef.current = null;
+    setIsDrivingEscapeRoute(true);
+    requestWakeLock();
+    showToast('🚗 Driving Escape Route — GPS points will trace in yellow as you drive');
+
+    escapeWatchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        const { latitude, longitude, accuracy } = pos.coords;
+        const coord: [number, number] = [latitude, longitude];
+
+        if (mapInstanceRef.current && L) {
+          mapInstanceRef.current.panTo(coord, { animate: true, duration: 0.8 });
+          updateMapGpsMarker(coord, accuracy || 10, false);
+        }
+
+        const prev = escapeLastCoordRef.current;
+        if (!prev) {
+          escapeLastCoordRef.current = coord;
+          setEscapeWaypoints([coord]);
+        } else {
+          const dLat = ((latitude - prev[0]) * Math.PI) / 180;
+          const dLon = ((longitude - prev[1]) * Math.PI) / 180;
+          const a =
+            Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos((prev[0] * Math.PI) / 180) *
+              Math.cos((latitude * Math.PI) / 180) *
+              Math.sin(dLon / 2) *
+              Math.sin(dLon / 2);
+          const stepKm = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+          if (stepKm >= 0.005 && stepKm < 1.0) {
+            escapeLastCoordRef.current = coord;
+            setEscapeWaypoints((pts) => [...pts, coord]);
+          }
+        }
+      },
+      (err) => {
+        console.error('Escape route GPS error:', err);
+        handleGpsError(err);
+        stopDrivingEscapeGps();
+      },
+      { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
+    );
+  };
+
+  useEffect(() => {
+    return () => {
+      if (escapeWatchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.clearWatch(escapeWatchIdRef.current);
+      }
+    };
+  }, []);
+
+  const fetchSnappedRoadCoords = async (waypoints: [number, number][]): Promise<{ coords: [number, number][]; distanceKm: number } | null> => {
+    const coordStr = waypoints.map((pt) => `${pt[1]},${pt[0]}`).join(';');
+    const endpoints = [
+      `https://routing.openstreetmap.de/routed-car/route/v1/driving/${coordStr}?overview=full&geometries=geojson`,
+      `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`,
+    ];
+
+    for (const url of endpoints) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 9000);
+        const resp = await fetch(url, { signal: controller.signal });
+        clearTimeout(timeout);
+        if (!resp.ok) continue;
+        const data = await resp.json();
+        if (data?.code === 'Ok' && data?.routes?.[0]?.geometry?.coordinates?.length > 1) {
+          const coords = data.routes[0].geometry.coordinates.map(
+            (c: [number, number]) => [c[1], c[0]] as [number, number]
+          );
+          const distKm =
+            parseFloat(((data.routes[0].distance || 0) / 1000).toFixed(2)) ||
+            calculateTotalRouteDistanceKm(coords);
+          return { coords, distanceKm: distKm };
+        }
+      } catch {
+        // Try next routing endpoint
+      }
+    }
+    return null;
+  };
+
+  const handleSaveEscapeRoute = async (autoSnapRoads: boolean) => {
+    if (escapeWaypoints.length < 2 || !currentRoute) {
+      showToast('Record or tap at least 2 points on the map (Diversion Start & Rejoin)');
+      return;
+    }
+
+    stopDrivingEscapeGps();
     let finalCoords: [number, number][] = escapeWaypoints;
     let distanceKm = calculateTotalRouteDistanceKm(finalCoords);
 
     if (autoSnapRoads) {
       setIsRoutingEscape(true);
-      try {
-        const coordStr = escapeWaypoints.map((pt) => `${pt[1]},${pt[0]}`).join(';');
-        const resp = await fetch(
-          `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`
-        );
-        const data = await resp.json();
-        if (data?.code === 'Ok' && data?.routes?.[0]?.geometry?.coordinates?.length > 1) {
-          finalCoords = data.routes[0].geometry.coordinates.map(
-            (c: [number, number]) => [c[1], c[0]] as [number, number]
-          );
-          distanceKm = parseFloat(((data.routes[0].distance || 0) / 1000).toFixed(2)) || calculateTotalRouteDistanceKm(finalCoords);
-        } else {
-          showToast('Road routing unavailable for those points — saved manual line instead');
-        }
-      } catch {
-        showToast('Road routing offline — saved manual yellow line instead');
-      } finally {
-        setIsRoutingEscape(false);
+      const snapped = await fetchSnappedRoadCoords(escapeWaypoints);
+      setIsRoutingEscape(false);
+      if (!snapped) {
+        showToast('Road routing unavailable right now — tap bends manually or use "Drive Escape Route"');
+        return;
       }
+      finalCoords = snapped.coords;
+      distanceKm = snapped.distanceKm;
     }
 
     const avgSpeed = currentRoute.averageSpeedKph || 22;
@@ -1323,25 +1421,38 @@ export default function LeafletMap() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                disabled={escapeWaypoints.length < 2 || isRoutingEscape}
+                onClick={handleStartDriveEscapeRoute}
+                className={`px-3.5 py-1.5 font-black text-xs rounded-xl border shadow-sm transition cursor-pointer flex items-center space-x-1.5 ${
+                  isDrivingEscapeRoute
+                    ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-emerald-600 animate-pulse'
+                    : 'bg-slate-900 hover:bg-slate-800 text-yellow-300 border-slate-700'
+                }`}
+                title="Drive the diversion route with live GPS to record it in yellow"
+              >
+                <span>{isDrivingEscapeRoute ? `🚗 Recording (${escapeWaypoints.length} pts) — Tap to Pause` : '🚗 Drive Escape Route (GPS)'}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={escapeWaypoints.length < 2 || isRoutingEscape || isDrivingEscapeRoute}
                 onClick={() => handleSaveEscapeRoute(true)}
                 className="px-3.5 py-1.5 bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 text-slate-950 font-black text-xs rounded-xl border border-yellow-500 shadow-sm transition cursor-pointer"
               >
-                {isRoutingEscape ? 'Snapping Roads...' : '✨ Auto-Draw Along Roads (Yellow)'}
+                {isRoutingEscape ? 'Snapping Roads...' : '✨ Auto-Snap Roads'}
               </button>
 
               <button
                 type="button"
                 disabled={escapeWaypoints.length < 2 || isRoutingEscape}
                 onClick={() => handleSaveEscapeRoute(false)}
-                className="px-3 py-1.5 bg-white hover:bg-slate-100 disabled:opacity-40 text-slate-800 font-bold text-xs rounded-xl border border-slate-300 transition cursor-pointer"
+                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-bold text-xs rounded-xl border border-emerald-700 transition cursor-pointer"
               >
-                Save Manual Line
+                {isDrivingEscapeRoute ? '✅ Finish & Save Driven Route' : 'Save Drawn Points'}
               </button>
 
               <button
                 type="button"
-                disabled={escapeWaypoints.length === 0}
+                disabled={escapeWaypoints.length === 0 || isDrivingEscapeRoute}
                 onClick={() => setEscapeWaypoints((prev) => prev.slice(0, -1))}
                 className="px-2.5 py-1.5 bg-white hover:bg-slate-100 disabled:opacity-40 text-slate-700 font-bold text-xs rounded-xl border border-slate-300 cursor-pointer"
               >
@@ -1351,6 +1462,7 @@ export default function LeafletMap() {
               <button
                 type="button"
                 onClick={() => {
+                  stopDrivingEscapeGps();
                   setEscapeWaypoints([]);
                   setGisToolMode('browse');
                 }}
