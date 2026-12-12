@@ -8,7 +8,6 @@ import { evaluateFleetCompatibility } from '@/lib/calculations';
 import {
   Bus,
   CheckCircle2,
-  XCircle,
   AlertTriangle,
   ShieldAlert,
   Search,
@@ -68,7 +67,7 @@ const VEHICLE_CLASSES: VehicleClassSpec[] = [
     label: 'Electric EV (Low-Entry)',
     models: 'BYD ADL E200EV / Yutong E12',
     heightM: 3.2,
-    widthM: 2.50,
+    widthM: 2.5,
     lengthM: 11.6,
     standardLengths: [10.9, 11.6, 12.1],
     turningRadiusM: 11.0,
@@ -79,7 +78,7 @@ const VEHICLE_CLASSES: VehicleClassSpec[] = [
     models: 'Plaxton Leopard / Volvo B8R / Midi Coach',
     heightM: 3.5,
     widthM: 2.55,
-    lengthM: 12.2,
+    lengthM: 12.0,
     standardLengths: [10.0, 12.0, 12.8, 13.2],
     turningRadiusM: 11.4,
   },
@@ -111,6 +110,7 @@ export default function FleetCompatibility() {
 
   const restrictions = currentRoute?.vehicleRestrictions;
 
+  const [activeSelectionTab, setActiveSelectionTab] = useState<'depot_fleet' | 'vehicle_classes'>('depot_fleet');
   const [recommendedIds, setRecommendedIds] = useState<string[]>([]);
   const [backupIds, setBackupIds] = useState<string[]>([]);
   const [recommendedTypes, setRecommendedTypes] = useState<string[]>([]);
@@ -178,12 +178,6 @@ export default function FleetCompatibility() {
     minTurningRadiusM: minTurningM,
   });
 
-  const getBusTier = (busId: string): AllocationTier => {
-    if (recommendedIds.includes(busId)) return 'recommended';
-    if (backupIds.includes(busId)) return 'backup';
-    return 'none';
-  };
-
   const persistRestrictions = (overrides: Partial<typeof restrictions>) => {
     updateCurrentRoute((prev) => ({
       ...prev,
@@ -203,6 +197,12 @@ export default function FleetCompatibility() {
         ...overrides,
       },
     }));
+  };
+
+  const getBusTier = (busId: string): AllocationTier => {
+    if (recommendedIds.includes(busId)) return 'recommended';
+    if (backupIds.includes(busId)) return 'backup';
+    return 'none';
   };
 
   const setBusTier = (busId: string, tier: AllocationTier) => {
@@ -249,10 +249,10 @@ export default function FleetCompatibility() {
       showToast('Applied Narrow Rural Road limits (Max W: 2.35m, L: 9.5m)');
     } else if (preset === 'standard') {
       setMaxHeightM(3.5);
-      setMaxWidthM(2.50);
+      setMaxWidthM(2.5);
       setMaxLengthM(12.0);
       setMinTurningM(11.5);
-      persistRestrictions({ maxVehicleHeightM: 3.5, maxVehicleWidthM: 2.50, maxVehicleLengthM: 12.0, minTurningRadiusM: 11.5 });
+      persistRestrictions({ maxVehicleHeightM: 3.5, maxVehicleWidthM: 2.5, maxVehicleLengthM: 12.0, minTurningRadiusM: 11.5 });
       showToast('Applied Standard Single-Deck limits (Max W: 2.50m, L: 12.0m)');
     } else {
       setMaxHeightM(4.4);
@@ -283,23 +283,7 @@ export default function FleetCompatibility() {
   };
 
   const handleSaveAllocation = () => {
-    updateCurrentRoute((prev) => ({
-      ...prev,
-      vehicleRestrictions: {
-        ...prev.vehicleRestrictions,
-        maxVehicleHeightM: Number(maxHeightM) || 4.4,
-        maxVehicleWidthM: Number(maxWidthM) || 2.55,
-        maxVehicleLengthM: Number(maxLengthM) || 15.0,
-        minTurningRadiusM: Number(minTurningM) || 12.5,
-        recommendedVehicleIds: recommendedIds,
-        recommendedVehicleTypes: recommendedTypes,
-        recommendedReason: recommendedReason.trim(),
-        backupVehicleIds: backupIds,
-        backupVehicleTypes: backupTypes,
-        backupReason: backupReason.trim(),
-        notes: engineeringNotes.trim() || prev.vehicleRestrictions.notes,
-      },
-    }));
+    persistRestrictions({});
     showToast(
       `Saved Fleet Clearance: ${recommendedIds.length + recommendedTypes.length} Recommended, ${backupIds.length + backupTypes.length} Backup`
     );
@@ -319,6 +303,9 @@ export default function FleetCompatibility() {
     return risks;
   };
 
+  const totalRecommended = recommendedIds.length + recommendedTypes.length;
+  const totalBackup = backupIds.length + backupTypes.length;
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 pb-24 md:pb-12">
 
@@ -329,13 +316,13 @@ export default function FleetCompatibility() {
             <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-stagecoach-blue text-xs font-black uppercase">
               Route {currentRoute.routeNumber}
             </span>
-            <span className="text-xs text-slate-500 font-semibold">Fleet Compatibility & Dimensional Clearances</span>
+            <span className="text-xs text-slate-500 font-semibold">Fleet Clearance & Vehicle Allocation</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-1">
-            Vehicle Allocation & Engineering Safety
+            Approved Fleet & Road Dimensions
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Set route height, width & length limits for narrow roads, select Recommended & Backup fleet, and record reasons.
+            Set route road limits, select Recommended & Backup vehicles, and record your operational reasons.
           </p>
         </div>
 
@@ -345,11 +332,26 @@ export default function FleetCompatibility() {
           className="inline-flex items-center space-x-2 px-5 py-2.5 bg-stagecoach-navy hover:bg-slate-800 text-stagecoach-amber font-black text-xs sm:text-sm rounded-xl shadow-lg transition cursor-pointer active:scale-95"
         >
           <Save className="w-4 h-4" />
-          <span>Save Fleet Clearance</span>
+          <span>Save Notes & Limits</span>
         </button>
       </div>
 
-      {/* Route Dimensional Clearance Limits (Height, Width, Length) */}
+      {/* Warning Alert Banner if hazard prohibitions exist */}
+      {compatibility.warnings.length > 0 && (
+        <div className="bg-red-50 border-2 border-red-300 rounded-2xl p-5">
+          <div className="flex items-center space-x-2 text-red-800 font-extrabold text-sm mb-2">
+            <ShieldAlert className="w-5 h-5 text-red-600" />
+            <span>CRITICAL ROUTE HAZARD WARNINGS ({compatibility.warnings.length})</span>
+          </div>
+          <ul className="space-y-1.5 pl-6 list-disc text-xs sm:text-sm text-red-700 font-medium">
+            {compatibility.warnings.map((w, idx) => (
+              <li key={idx}>{w}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* 1. Route Road Clearance Limits */}
       <div className="bg-slate-900 text-white p-5 sm:p-6 rounded-2xl border border-slate-800 shadow-lg space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -358,7 +360,7 @@ export default function FleetCompatibility() {
               <span>Route Road Clearance Limits (Height / Width / Length)</span>
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Set maximum vehicle dimensions for this route. Any bus or class exceeding these limits will be flagged.
+              Vehicles exceeding these limits are automatically flagged below.
             </p>
           </div>
 
@@ -439,411 +441,331 @@ export default function FleetCompatibility() {
         </div>
       </div>
 
-      {/* Warning Alert Banner if prohibited */}
-      {compatibility.warnings.length > 0 && (
-        <div className="bg-red-50 border-2 border-red-300 rounded-2xl p-5">
-          <div className="flex items-center space-x-2 text-red-800 font-extrabold text-sm mb-2">
-            <ShieldAlert className="w-5 h-5 text-red-600" />
-            <span>CRITICAL FLEET ALLOCATION WARNINGS ({compatibility.warnings.length})</span>
-          </div>
-          <ul className="space-y-1.5 pl-6 list-disc text-xs sm:text-sm text-red-700 font-medium">
-            {compatibility.warnings.map((w, idx) => (
-              <li key={idx}>{w}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {/* Fleet Type Matrix Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-
-        {/* Double Decker Bus */}
-        <div className={`p-6 rounded-2xl border-2 transition-all ${
-          compatibility.doubleDeckerSafe && maxHeightM >= 4.3 && maxWidthM >= 2.55
-            ? 'bg-white border-emerald-200 shadow-sm'
-            : 'bg-red-50/50 border-red-300 shadow-md'
-        }`}>
-          <div className="flex items-start justify-between mb-4">
-            <div className="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center text-stagecoach-blue font-black text-2xl">
-              🚌
-            </div>
-            {compatibility.doubleDeckerSafe && maxHeightM >= 4.3 && maxWidthM >= 2.55 ? (
-              <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
-                <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" />
-                Cleared
-              </span>
-            ) : (
-              <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-red-100 text-red-800 text-xs font-bold">
-                <XCircle className="w-3.5 h-3.5 mr-1 text-red-600" />
-                Prohibited
-              </span>
-            )}
-          </div>
-
-          <h3 className="text-base font-bold text-slate-900">Double Decker Vehicles</h3>
-          <p className="text-xs text-slate-500 mt-1">ADL Enviro400 MMC (H: 4.3m • W: 2.55m • L: 10.9m)</p>
-
-          <div className="mt-4 pt-4 border-t border-slate-100 text-xs space-y-1.5 text-slate-600">
-            <div>Route Max Height / Width: <strong className="text-slate-900">{maxHeightM}m / {maxWidthM}m</strong></div>
-            <div>Overhead Foliage: <strong className={compatibility.doubleDeckerSafe ? 'text-emerald-700' : 'text-red-700'}>
-              {compatibility.doubleDeckerSafe ? 'Acceptable' : 'Foliage / Arch Risk'}
-            </strong></div>
-          </div>
-        </div>
-
-        {/* Single Decker / Coaches */}
-        <div className={`p-6 rounded-2xl border-2 transition-all ${
-          compatibility.coachSafe && maxWidthM >= 2.47 && maxLengthM >= 11.8
-            ? 'bg-white border-emerald-200 shadow-sm'
-            : 'bg-amber-50/50 border-amber-300 shadow-md'
-        }`}>
-          <div className="flex items-start justify-between mb-4">
-            <div className="w-12 h-12 rounded-xl bg-indigo-100 flex items-center justify-center text-indigo-700 font-black text-2xl">
-              🚐
-            </div>
-            {compatibility.coachSafe && maxWidthM >= 2.47 && maxLengthM >= 11.8 ? (
-              <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
-                <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" />
-                Cleared
-              </span>
-            ) : (
-              <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
-                <AlertTriangle className="w-3.5 h-3.5 mr-1 text-amber-600" />
-                Width / Length Caution
-              </span>
-            )}
-          </div>
-
-          <h3 className="text-base font-bold text-slate-900">Single Decker Buses & Coaches</h3>
-          <p className="text-xs text-slate-500 mt-1">Service Bus (10.8–12.9m) • 2-Axle Coach (10.0–13.2m) • Tri-Axle Coach (13.8–15.0m)</p>
-
-          <div className="mt-4 pt-4 border-t border-slate-100 text-xs space-y-1.5 text-slate-600">
-            <div>Route Max Width / Length: <strong className="text-slate-900">{maxWidthM}m / {maxLengthM}m</strong></div>
-            <div>Turning Radius Requirement: <strong className="text-slate-900">{minTurningM}m</strong></div>
-          </div>
-        </div>
-
-        {/* Midi / Narrow Road & EV */}
-        <div className={`p-6 rounded-2xl border-2 transition-all ${
-          maxWidthM >= 2.33 && maxLengthM >= 8.8
-            ? 'bg-white border-emerald-200 shadow-sm'
-            : 'bg-amber-50/50 border-amber-300 shadow-md'
-        }`}>
-          <div className="flex items-start justify-between mb-4">
-            <div className="w-12 h-12 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-700 font-black text-2xl">
-              ⚡
-            </div>
-            <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
-              <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" />
-              Narrow-Road Ready
-            </span>
-          </div>
-
-          <h3 className="text-base font-bold text-slate-900">Midi Bus & Zero-Emission EV</h3>
-          <p className="text-xs text-slate-500 mt-1">Solo SR / E200 Short (W: 2.33m • L: 8.8m) / EV (W: 2.50m • L: 11.6m)</p>
-
-          <div className="mt-4 pt-4 border-t border-slate-100 text-xs space-y-1.5 text-slate-600">
-            <div>Max Axle Load: <strong className="text-slate-900">{restrictions.maxAxleWeightTonnes || 18.0} Tonnes</strong></div>
-            <div>Narrow Carriageway Fit: <strong className="text-emerald-700">Optimal (2.33m wide)</strong></div>
-          </div>
-        </div>
-
-      </div>
-
-      {/* SECTION A: Vehicle Class Clearance (Primary vs Backup) */}
-      <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-base font-black text-slate-900 flex items-center space-x-2">
-              <Sparkles className="w-4 h-4 text-stagecoach-amber" />
-              <span>1. Select Recommended & Backup Vehicle Classes</span>
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Populated with typical UK bus Height, Width & Length. Mark classes as <strong>Recommended</strong> or <strong>Backup</strong>.
-            </p>
-          </div>
-          <div className="flex items-center space-x-2 text-[11px] font-bold">
-            <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">
-              {recommendedTypes.length} Primary Class(es)
-            </span>
-            <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
-              {backupTypes.length} Backup Class(es)
-            </span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {VEHICLE_CLASSES.map((vc) => {
-            const tier = getClassTier(vc.type);
-            const activeLengthM = selectedClassLengths[vc.type] ?? vc.lengthM;
-            const dimRisks = getDimensionRisks(vc.heightM, vc.widthM, activeLengthM, vc.type === 'double_decker');
-            return (
-              <div
-                key={vc.type}
-                className={`p-3.5 rounded-xl border-2 transition-all flex flex-col justify-between gap-2.5 ${
-                  tier === 'recommended'
-                    ? 'border-emerald-500 bg-emerald-50/40'
-                    : tier === 'backup'
-                    ? 'border-amber-500 bg-amber-50/40'
-                    : 'border-slate-200 bg-slate-50/50'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-black text-slate-900">{vc.label}</div>
-                    <div className="text-[10px] text-slate-500">{vc.models}</div>
-                    <div className="flex flex-wrap gap-1.5 mt-1.5 text-[10px] font-bold">
-                      <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
-                        H: {vc.heightM}m
-                      </span>
-                      <span className={`px-1.5 py-0.5 rounded border ${
-                        vc.widthM > maxWidthM
-                          ? 'bg-red-50 border-red-200 text-red-700'
-                          : 'bg-white border-slate-200 text-slate-700'
-                      }`}>
-                        W: {vc.widthM}m
-                      </span>
-                      <span className={`px-1.5 py-0.5 rounded border ${
-                        activeLengthM > maxLengthM
-                          ? 'bg-red-50 border-red-200 text-red-700'
-                          : 'bg-white border-slate-200 text-slate-700'
-                      }`}>
-                        L: {activeLengthM}m
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1 mt-2">
-                      <span className="text-[9px] font-bold text-slate-400 uppercase mr-0.5">Lengths:</span>
-                      {vc.standardLengths.map((len) => {
-                        const isSelectedLen = activeLengthM === len;
-                        const exceedsLen = len > maxLengthM;
-                        return (
-                          <button
-                            key={len}
-                            type="button"
-                            onClick={() => setSelectedClassLengths((prev) => ({ ...prev, [vc.type]: len }))}
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold border transition cursor-pointer ${
-                              isSelectedLen
-                                ? exceedsLen
-                                  ? 'bg-red-600 text-white border-red-700'
-                                  : 'bg-stagecoach-navy text-white border-stagecoach-navy'
-                                : exceedsLen
-                                ? 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100'
-                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-                            }`}
-                          >
-                            {len}m
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                  {dimRisks.length > 0 && (
-                    <span
-                      className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-100 text-red-700 border border-red-200 shrink-0"
-                      title={dimRisks.join(', ')}
-                    >
-                      Exceeds Limit
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setClassTier(vc.type, tier === 'recommended' ? 'none' : 'recommended')}
-                    className={`py-1.5 px-2 rounded-lg border transition cursor-pointer ${
-                      tier === 'recommended'
-                        ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50'
-                    }`}
-                  >
-                    Recommended
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setClassTier(vc.type, tier === 'backup' ? 'none' : 'backup')}
-                    className={`py-1.5 px-2 rounded-lg border transition cursor-pointer ${
-                      tier === 'backup'
-                        ? 'bg-amber-500 text-slate-950 border-amber-600 shadow-sm'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-amber-50'
-                    }`}
-                  >
-                    Backup
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setClassTier(vc.type, 'none')}
-                    className={`py-1.5 px-2 rounded-lg border transition cursor-pointer ${
-                      tier === 'none'
-                        ? 'bg-slate-200 text-slate-700 border-slate-300'
-                        : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    None
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* SECTION B: Specific Depot Fleet Vehicles Picker */}
-      <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base font-black text-slate-900 flex items-center space-x-2">
-              <Bus className="w-4 h-4 text-stagecoach-blue" />
-              <span>2. Select Specific Fleet Vehicles ({currentRoute.depot})</span>
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Choose individual buses from your fleet that are cleared as <strong>Recommended</strong> or permitted as a <strong>Backup</strong>.
-            </p>
-          </div>
-
+      {/* 2. Unified Fleet & Vehicle Selection */}
+      <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-              <input
-                type="text"
-                value={fleetSearch}
-                onChange={(e) => setFleetSearch(e.target.value)}
-                placeholder="Search fleet #, reg, model..."
-                className="pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:ring-2 focus:ring-stagecoach-blue w-48"
-              />
-            </div>
-
             <button
               type="button"
-              onClick={() => setDepotOnlyFilter(!depotOnlyFilter)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                depotOnlyFilter
-                  ? 'bg-stagecoach-blue text-white border-stagecoach-blue'
-                  : 'bg-slate-100 text-slate-700 border-slate-200'
+              onClick={() => setActiveSelectionTab('depot_fleet')}
+              className={`px-4 py-2 rounded-xl text-xs font-black flex items-center space-x-1.5 transition cursor-pointer ${
+                activeSelectionTab === 'depot_fleet'
+                  ? 'bg-stagecoach-navy text-stagecoach-amber shadow'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
               }`}
             >
-              {depotOnlyFilter ? `Depot: ${currentRoute.depot}` : 'All Network Fleet'}
+              <Bus className="w-4 h-4" />
+              <span>Depot Fleet ({currentRoute.depot})</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveSelectionTab('vehicle_classes')}
+              className={`px-4 py-2 rounded-xl text-xs font-black flex items-center space-x-1.5 transition cursor-pointer ${
+                activeSelectionTab === 'vehicle_classes'
+                  ? 'bg-stagecoach-navy text-stagecoach-amber shadow'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>General Vehicle Classes</span>
+            </button>
+          </div>
 
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+            <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">
+              {totalRecommended} Recommended
+            </span>
+            <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
+              {totalBackup} Backup
+            </span>
             <Link
               href="/fleet"
-              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-stagecoach-amber transition"
+              className="px-3 py-1 rounded-full bg-slate-900 hover:bg-slate-800 text-white transition"
             >
               Edit / Manage Fleet
             </Link>
           </div>
         </div>
 
-        {filteredBuses.length === 0 ? (
-          <div className="p-6 text-center bg-slate-50 rounded-xl border border-dashed border-slate-300 text-xs text-slate-500 space-y-3">
-            <div>
-              <p className="font-bold text-slate-700">
-                {buses.length === 0
-                  ? `No individual buses added to ${currentRoute.depot} yet.`
-                  : `No buses matched in "${depotOnlyFilter ? currentRoute.depot : 'All Network'}".`}
-              </p>
-              <p className="mt-1">
-                Section 1 above selects by general Vehicle Class, while Section 2 lets you pick specific fleet numbers from your Depot Bus Fleet.
-              </p>
+        {/* TAB 1: Depot Fleet (Clean Section-1 Card Style) */}
+        {activeSelectionTab === 'depot_fleet' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="relative flex-1 min-w-[200px] max-w-xs">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  value={fleetSearch}
+                  onChange={(e) => setFleetSearch(e.target.value)}
+                  placeholder="Search fleet #, reg, model..."
+                  className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:ring-2 focus:ring-stagecoach-blue"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setDepotOnlyFilter(!depotOnlyFilter)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                  depotOnlyFilter
+                    ? 'bg-stagecoach-blue text-white border-stagecoach-blue'
+                    : 'bg-slate-100 text-slate-700 border-slate-200'
+                }`}
+              >
+                {depotOnlyFilter ? `Showing Depot: ${currentRoute.depot}` : 'Showing All Network Fleet'}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={handleSeedDepotFleet}
-              className="px-4 py-2 bg-stagecoach-navy hover:bg-slate-800 text-stagecoach-amber font-black text-xs rounded-xl shadow transition cursor-pointer"
-            >
-              + Load Typical Fleet into {currentRoute.depot}
-            </button>
+
+            {filteredBuses.length === 0 ? (
+              <div className="p-6 text-center bg-slate-50 rounded-xl border border-dashed border-slate-300 text-xs text-slate-500 space-y-3">
+                <p className="font-bold text-slate-700">
+                  {buses.length === 0
+                    ? `No individual buses registered in ${currentRoute.depot} yet.`
+                    : `No buses matched in "${depotOnlyFilter ? currentRoute.depot : 'All Network'}".`}
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSeedDepotFleet}
+                    className="px-4 py-2 bg-stagecoach-navy hover:bg-slate-800 text-stagecoach-amber font-black text-xs rounded-xl shadow transition cursor-pointer"
+                  >
+                    + Load Typical Fleet into {currentRoute.depot}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSelectionTab('vehicle_classes')}
+                    className="px-4 py-2 bg-white border border-slate-300 text-slate-700 font-bold text-xs rounded-xl hover:bg-slate-100 cursor-pointer"
+                  >
+                    Or Select by General Vehicle Class
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {filteredBuses.map((bus) => {
+                  const tier = getBusTier(bus.id);
+                  const dimRisks = getDimensionRisks(
+                    bus.heightM,
+                    bus.widthM,
+                    bus.lengthM,
+                    bus.vehicleType === 'double_decker'
+                  );
+                  const typeMeta = VEHICLE_TYPE_LABELS[bus.vehicleType];
+                  return (
+                    <div
+                      key={bus.id}
+                      className={`p-3.5 rounded-xl border-2 transition-all flex flex-col justify-between gap-2.5 ${
+                        tier === 'recommended'
+                          ? 'border-emerald-500 bg-emerald-50/40'
+                          : tier === 'backup'
+                          ? 'border-amber-500 bg-amber-50/40'
+                          : 'border-slate-200 bg-slate-50/50'
+                      }`}
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center space-x-2">
+                              <span className="text-sm font-black text-slate-900">#{bus.fleetNumber}</span>
+                              <span className="text-[10px] font-mono bg-white px-1.5 py-0.5 rounded text-slate-700 border border-slate-200">
+                                {bus.registration}
+                              </span>
+                            </div>
+                            <div className="text-[11px] font-semibold text-slate-700 truncate mt-0.5">
+                              {bus.makeModel}
+                            </div>
+                            <div className="text-[10px] text-slate-500">
+                              {typeMeta?.label || bus.vehicleType} • {bus.seatingCapacity} seats
+                            </div>
+                          </div>
+
+                          {dimRisks.length > 0 && (
+                            <span
+                              className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-100 text-red-700 border border-red-200 shrink-0"
+                              title={dimRisks.join(', ')}
+                            >
+                              Exceeds Limit
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                          <span className={`px-1.5 py-0.5 rounded border ${
+                            bus.heightM > maxHeightM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
+                          }`}>
+                            H: {bus.heightM}m
+                          </span>
+                          <span className={`px-1.5 py-0.5 rounded border ${
+                            bus.widthM > maxWidthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
+                          }`}>
+                            W: {bus.widthM}m
+                          </span>
+                          <span className={`px-1.5 py-0.5 rounded border ${
+                            bus.lengthM > maxLengthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
+                          }`}>
+                            L: {bus.lengthM}m
+                          </span>
+                        </div>
+
+                        {(bus.notRecommendedForRoutes || bus.status === 'maintenance' || bus.status === 'retired') && (
+                          <div className="bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5 text-[10px] text-red-800 font-bold flex items-start space-x-1">
+                            <AlertTriangle className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />
+                            <span>
+                              {bus.notRecommendedForRoutes
+                                ? `Not Suitable: ${bus.fieldRestrictionReason || 'Field defect / handling / lights'}`
+                                : `Status: ${bus.status.toUpperCase()} — Not in active service`}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+                        <button
+                          type="button"
+                          onClick={() => setBusTier(bus.id, tier === 'recommended' ? 'none' : 'recommended')}
+                          className={`py-1.5 px-2 rounded-lg border transition cursor-pointer ${
+                            tier === 'recommended'
+                              ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
+                              : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50'
+                          }`}
+                        >
+                          Recommended
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBusTier(bus.id, tier === 'backup' ? 'none' : 'backup')}
+                          className={`py-1.5 px-2 rounded-lg border transition cursor-pointer ${
+                            tier === 'backup'
+                              ? 'bg-amber-500 text-slate-950 border-amber-600 shadow-sm'
+                              : 'bg-white text-slate-700 border-slate-200 hover:bg-amber-50'
+                          }`}
+                        >
+                          Backup
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBusTier(bus.id, 'none')}
+                          className={`py-1.5 px-2 rounded-lg border transition cursor-pointer ${
+                            tier === 'none'
+                              ? 'bg-slate-200 text-slate-700 border-slate-300'
+                              : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          None
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[380px] overflow-y-auto pr-1">
-            {filteredBuses.map((bus) => {
-              const tier = getBusTier(bus.id);
-              const dimRisks = getDimensionRisks(
-                bus.heightM,
-                bus.widthM,
-                bus.lengthM,
-                bus.vehicleType === 'double_decker'
-              );
-              const typeMeta = VEHICLE_TYPE_LABELS[bus.vehicleType];
+        )}
+
+        {/* TAB 2: General Vehicle Classes */}
+        {activeSelectionTab === 'vehicle_classes' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {VEHICLE_CLASSES.map((vc) => {
+              const tier = getClassTier(vc.type);
+              const activeLengthM = selectedClassLengths[vc.type] ?? vc.lengthM;
+              const dimRisks = getDimensionRisks(vc.heightM, vc.widthM, activeLengthM, vc.type === 'double_decker');
               return (
                 <div
-                  key={bus.id}
-                  className={`p-3.5 rounded-xl border-2 transition-all space-y-2.5 ${
+                  key={vc.type}
+                  className={`p-3.5 rounded-xl border-2 transition-all flex flex-col justify-between gap-2.5 ${
                     tier === 'recommended'
                       ? 'border-emerald-500 bg-emerald-50/40'
                       : tier === 'backup'
                       ? 'border-amber-500 bg-amber-50/40'
-                      : 'border-slate-200 bg-white'
+                      : 'border-slate-200 bg-slate-50/50'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center space-x-2">
-                        <span className="text-sm font-black text-slate-900">#{bus.fleetNumber}</span>
-                        <span className="text-[11px] font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-700 border border-slate-200">
-                          {bus.registration}
+                    <div>
+                      <div className="text-xs font-black text-slate-900">{vc.label}</div>
+                      <div className="text-[10px] text-slate-500">{vc.models}</div>
+                      <div className="flex flex-wrap gap-1.5 mt-1.5 text-[10px] font-bold">
+                        <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+                          H: {vc.heightM}m
+                        </span>
+                        <span className={`px-1.5 py-0.5 rounded border ${
+                          vc.widthM > maxWidthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
+                        }`}>
+                          W: {vc.widthM}m
+                        </span>
+                        <span className={`px-1.5 py-0.5 rounded border ${
+                          activeLengthM > maxLengthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
+                        }`}>
+                          L: {activeLengthM}m
                         </span>
                       </div>
-                      <p className="text-xs text-slate-600 font-medium truncate mt-0.5">{bus.makeModel}</p>
-                      <p className="text-[10px] text-slate-500 font-semibold mt-0.5">
-                        {typeMeta?.label || bus.vehicleType} • H: {bus.heightM}m • W: {bus.widthM}m • L: {bus.lengthM}m • {bus.seatingCapacity} seats
-                      </p>
+                      <div className="flex flex-wrap items-center gap-1 mt-2">
+                        <span className="text-[9px] font-bold text-slate-400 uppercase mr-0.5">Lengths:</span>
+                        {vc.standardLengths.map((len) => {
+                          const isSelectedLen = activeLengthM === len;
+                          const exceedsLen = len > maxLengthM;
+                          return (
+                            <button
+                              key={len}
+                              type="button"
+                              onClick={() => setSelectedClassLengths((prev) => ({ ...prev, [vc.type]: len }))}
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold border transition cursor-pointer ${
+                                isSelectedLen
+                                  ? exceedsLen
+                                    ? 'bg-red-600 text-white border-red-700'
+                                    : 'bg-stagecoach-navy text-white border-stagecoach-navy'
+                                  : exceedsLen
+                                  ? 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100'
+                                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                              }`}
+                            >
+                              {len}m
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-
                     {dimRisks.length > 0 && (
                       <span
                         className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-100 text-red-700 border border-red-200 shrink-0"
                         title={dimRisks.join(', ')}
                       >
-                        Size Risk
+                        Exceeds Limit
                       </span>
                     )}
                   </div>
 
-                  {(bus.notRecommendedForRoutes || bus.status === 'maintenance' || bus.status === 'retired') && (
-                    <div className="bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5 text-[10px] text-red-800 font-bold flex items-start space-x-1">
-                      <AlertTriangle className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />
-                      <span>
-                        {bus.notRecommendedForRoutes
-                          ? `Not Suitable: ${bus.fieldRestrictionReason || 'Field defect / handling / lights'}`
-                          : `Status: ${bus.status.toUpperCase()} — Not in active service`}
-                      </span>
-                    </div>
-                  )}
-
                   <div className="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
                     <button
                       type="button"
-                      onClick={() => setBusTier(bus.id, tier === 'recommended' ? 'none' : 'recommended')}
+                      onClick={() => setClassTier(vc.type, tier === 'recommended' ? 'none' : 'recommended')}
                       className={`py-1.5 px-2 rounded-lg border transition cursor-pointer ${
                         tier === 'recommended'
                           ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
-                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50'
                       }`}
                     >
                       Recommended
                     </button>
                     <button
                       type="button"
-                      onClick={() => setBusTier(bus.id, tier === 'backup' ? 'none' : 'backup')}
+                      onClick={() => setClassTier(vc.type, tier === 'backup' ? 'none' : 'backup')}
                       className={`py-1.5 px-2 rounded-lg border transition cursor-pointer ${
                         tier === 'backup'
                           ? 'bg-amber-500 text-slate-950 border-amber-600 shadow-sm'
-                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-amber-50'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-amber-50'
                       }`}
                     >
                       Backup
                     </button>
                     <button
                       type="button"
-                      onClick={() => setBusTier(bus.id, 'none')}
+                      onClick={() => setClassTier(vc.type, 'none')}
                       className={`py-1.5 px-2 rounded-lg border transition cursor-pointer ${
                         tier === 'none'
                           ? 'bg-slate-200 text-slate-700 border-slate-300'
-                          : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
+                          : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100'
                       }`}
                     >
-                      Clear
+                      None
                     </button>
                   </div>
                 </div>
@@ -853,23 +775,23 @@ export default function FleetCompatibility() {
         )}
       </div>
 
-      {/* SECTION C: Rationale & Operational Justification */}
+      {/* 3. Operational Justifications */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div className="bg-white p-5 rounded-2xl border-2 border-emerald-200 shadow-sm space-y-2.5">
           <div className="flex items-center justify-between">
             <label className="text-xs font-black text-emerald-800 uppercase tracking-wider flex items-center space-x-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              <span>Why Recommended Vehicles Are Suitable *</span>
+              <span>Why Recommended Vehicles Are Suitable</span>
             </label>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
               Primary Choice
             </span>
           </div>
           <textarea
-            rows={4}
+            rows={3}
             value={recommendedReason}
             onChange={(e) => setRecommendedReason(e.target.value)}
-            placeholder="e.g. Narrow 2.33m midi buses safely clear all passing places on single-track sections and maintain required overhead clearance..."
+            placeholder="e.g. Narrow 2.33m midi buses & 10.8m E200s safely clear passing bays and low trees..."
             className="w-full text-xs sm:text-sm p-3 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
           />
         </div>
@@ -885,16 +807,16 @@ export default function FleetCompatibility() {
             </span>
           </div>
           <textarea
-            rows={4}
+            rows={3}
             value={backupReason}
             onChange={(e) => setBackupReason(e.target.value)}
-            placeholder="e.g. Standard 11.8m single decker permitted as backup during peak cover or maintenance, provided speed is reduced to 15 mph through narrow sections..."
+            placeholder="e.g. Standard 11.3m single decker permitted as backup during maintenance, max 15 mph at pinch points..."
             className="w-full text-xs sm:text-sm p-3 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
           />
         </div>
       </div>
 
-      {/* Engineering Notes Card (Editable + Save) */}
+      {/* 4. Engineering Directive */}
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center space-x-1.5">
@@ -914,7 +836,7 @@ export default function FleetCompatibility() {
           rows={2}
           value={engineeringNotes}
           onChange={(e) => setEngineeringNotes(e.target.value)}
-          placeholder="All standard depot vehicle types permitted pending regular maintenance checks."
+          placeholder="All approved depot vehicles permitted pending regular maintenance checks."
           className="w-full text-xs sm:text-sm p-3 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-stagecoach-blue"
         />
       </div>
