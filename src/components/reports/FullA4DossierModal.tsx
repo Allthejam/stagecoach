@@ -444,11 +444,30 @@ export default function FullA4DossierModal() {
         <section className="p-8 sm:p-10 space-y-5 dossier-page-break dossier-avoid-break">
           <div className="border-b-2 border-slate-200 pb-3">
             <span className="text-[10px] font-black uppercase tracking-wider text-stagecoach-blue">
-              Section 4 • Approved Fleet Allocation
+              Section 4 • Approved Fleet Allocation & Dimensional Clearances
             </span>
             <h2 className="text-xl font-black text-slate-900">
               Approved Buses & Vehicle Classes Only
             </h2>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs bg-slate-900 text-white p-3.5 rounded-xl">
+            <div>
+              <span className="text-[10px] text-slate-400 block uppercase">Max Height</span>
+              <strong className="font-black text-white">{vr.maxVehicleHeightM ?? 4.4} m</strong>
+            </div>
+            <div>
+              <span className="text-[10px] text-slate-400 block uppercase">Max Width</span>
+              <strong className="font-black text-amber-300">{vr.maxVehicleWidthM ?? 2.55} m</strong>
+            </div>
+            <div>
+              <span className="text-[10px] text-slate-400 block uppercase">Max Length</span>
+              <strong className="font-black text-sky-300">{vr.maxVehicleLengthM ?? 15.0} m</strong>
+            </div>
+            <div>
+              <span className="text-[10px] text-slate-400 block uppercase">Min Turning Radius</span>
+              <strong className="font-black text-white">{vr.minTurningRadiusM ?? 12.5} m</strong>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

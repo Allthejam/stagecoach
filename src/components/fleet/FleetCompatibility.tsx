@@ -106,7 +106,7 @@ const VEHICLE_CLASSES: VehicleClassSpec[] = [
 
 export default function FleetCompatibility() {
   const { currentRoute, updateCurrentRoute, showToast } = useRouteContext();
-  const { buses } = useFleetContext();
+  const { buses, addBus } = useFleetContext();
 
   const restrictions = currentRoute?.vehicleRestrictions;
 
@@ -183,17 +183,39 @@ export default function FleetCompatibility() {
     return 'none';
   };
 
+  const persistRestrictions = (overrides: Partial<typeof restrictions>) => {
+    updateCurrentRoute((prev) => ({
+      ...prev,
+      vehicleRestrictions: {
+        ...prev.vehicleRestrictions,
+        maxVehicleHeightM: Number(maxHeightM) || 4.4,
+        maxVehicleWidthM: Number(maxWidthM) || 2.55,
+        maxVehicleLengthM: Number(maxLengthM) || 15.0,
+        minTurningRadiusM: Number(minTurningM) || 12.5,
+        recommendedVehicleIds: recommendedIds,
+        recommendedVehicleTypes: recommendedTypes,
+        recommendedReason: recommendedReason.trim(),
+        backupVehicleIds: backupIds,
+        backupVehicleTypes: backupTypes,
+        backupReason: backupReason.trim(),
+        notes: engineeringNotes.trim() || prev.vehicleRestrictions.notes,
+        ...overrides,
+      },
+    }));
+  };
+
   const setBusTier = (busId: string, tier: AllocationTier) => {
-    setRecommendedIds((prev) =>
+    const nextRec =
       tier === 'recommended'
-        ? Array.from(new Set([...prev, busId]))
-        : prev.filter((id) => id !== busId)
-    );
-    setBackupIds((prev) =>
+        ? Array.from(new Set([...recommendedIds, busId]))
+        : recommendedIds.filter((id) => id !== busId);
+    const nextBak =
       tier === 'backup'
-        ? Array.from(new Set([...prev, busId]))
-        : prev.filter((id) => id !== busId)
-    );
+        ? Array.from(new Set([...backupIds, busId]))
+        : backupIds.filter((id) => id !== busId);
+    setRecommendedIds(nextRec);
+    setBackupIds(nextBak);
+    persistRestrictions({ recommendedVehicleIds: nextRec, backupVehicleIds: nextBak });
   };
 
   const getClassTier = (vType: string): AllocationTier => {
@@ -203,16 +225,17 @@ export default function FleetCompatibility() {
   };
 
   const setClassTier = (vType: string, tier: AllocationTier) => {
-    setRecommendedTypes((prev) =>
+    const nextRec =
       tier === 'recommended'
-        ? Array.from(new Set([...prev, vType]))
-        : prev.filter((t) => t !== vType)
-    );
-    setBackupTypes((prev) =>
+        ? Array.from(new Set([...recommendedTypes, vType]))
+        : recommendedTypes.filter((t) => t !== vType);
+    const nextBak =
       tier === 'backup'
-        ? Array.from(new Set([...prev, vType]))
-        : prev.filter((t) => t !== vType)
-    );
+        ? Array.from(new Set([...backupTypes, vType]))
+        : backupTypes.filter((t) => t !== vType);
+    setRecommendedTypes(nextRec);
+    setBackupTypes(nextBak);
+    persistRestrictions({ recommendedVehicleTypes: nextRec, backupVehicleTypes: nextBak });
   };
 
   const applyClearancePreset = (preset: 'narrow' | 'standard' | 'full') => {
@@ -221,20 +244,41 @@ export default function FleetCompatibility() {
       setMaxWidthM(2.35);
       setMaxLengthM(9.5);
       setMinTurningM(9.5);
+      persistRestrictions({ maxVehicleHeightM: 3.2, maxVehicleWidthM: 2.35, maxVehicleLengthM: 9.5, minTurningRadiusM: 9.5 });
       showToast('Applied Narrow Rural Road limits (Max W: 2.35m, L: 9.5m)');
     } else if (preset === 'standard') {
       setMaxHeightM(3.5);
       setMaxWidthM(2.50);
       setMaxLengthM(12.0);
       setMinTurningM(11.5);
+      persistRestrictions({ maxVehicleHeightM: 3.5, maxVehicleWidthM: 2.50, maxVehicleLengthM: 12.0, minTurningRadiusM: 11.5 });
       showToast('Applied Standard Single-Deck limits (Max W: 2.50m, L: 12.0m)');
     } else {
       setMaxHeightM(4.4);
       setMaxWidthM(2.55);
       setMaxLengthM(15.0);
       setMinTurningM(12.5);
+      persistRestrictions({ maxVehicleHeightM: 4.4, maxVehicleWidthM: 2.55, maxVehicleLengthM: 15.0, minTurningRadiusM: 12.5 });
       showToast('Applied Full Fleet limits (Max H: 4.4m, W: 2.55m, L: 15.0m)');
     }
+  };
+
+  const handleSeedDepotFleet = async () => {
+    const depotName = currentRoute.depot || 'Aviemore Depot';
+    const regionName = currentRoute.region || 'Highlands';
+    const starterFleet: Omit<BusVehicle, 'id' | 'updatedAt'>[] = [
+      { fleetNumber: '47801', registration: 'SN68 AVO', region: regionName, depot: depotName, vehicleType: 'midi_bus', makeModel: 'Optare Solo SR (Narrow)', heightM: 2.9, widthM: 2.33, lengthM: 8.9, turningRadiusM: 9.2, seatingCapacity: 28, isEv: false, status: 'in_service' },
+      { fleetNumber: '37412', registration: 'YX69 AVB', region: regionName, depot: depotName, vehicleType: 'single_decker', makeModel: 'ADL Enviro200 MMC (10.8m)', heightM: 3.0, widthM: 2.47, lengthM: 10.8, turningRadiusM: 10.5, seatingCapacity: 39, isEv: false, status: 'in_service' },
+      { fleetNumber: '26305', registration: 'SN21 AVC', region: regionName, depot: depotName, vehicleType: 'single_decker', makeModel: 'ADL Enviro200 MMC (11.3m)', heightM: 3.0, widthM: 2.47, lengthM: 11.3, turningRadiusM: 11.0, seatingCapacity: 41, isEv: false, status: 'in_service' },
+      { fleetNumber: '21310', registration: 'SF71 AVD', region: regionName, depot: depotName, vehicleType: 'single_decker', makeModel: 'Volvo B8RLE / MCV Evora (12.1m)', heightM: 3.1, widthM: 2.52, lengthM: 12.1, turningRadiusM: 11.6, seatingCapacity: 46, isEv: false, status: 'in_service' },
+      { fleetNumber: '11204', registration: 'SN70 AVE', region: regionName, depot: depotName, vehicleType: 'double_decker', makeModel: 'ADL Enviro400 MMC', heightM: 4.3, widthM: 2.55, lengthM: 10.9, turningRadiusM: 10.8, seatingCapacity: 76, isEv: false, status: 'in_service' },
+      { fleetNumber: '53602', registration: 'SV22 AVF', region: regionName, depot: depotName, vehicleType: 'coach_single_axle', makeModel: 'Plaxton Leopard (2-Axle Coach)', heightM: 3.5, widthM: 2.55, lengthM: 12.0, turningRadiusM: 11.4, seatingCapacity: 53, isEv: false, status: 'in_service' },
+      { fleetNumber: '54801', registration: 'SV23 AVG', region: regionName, depot: depotName, vehicleType: 'coach_tri_axle', makeModel: 'Plaxton Elite i (Tri-Axle Coach)', heightM: 3.7, widthM: 2.55, lengthM: 15.0, turningRadiusM: 12.8, seatingCapacity: 65, isEv: false, status: 'in_service' },
+    ];
+    for (const b of starterFleet) {
+      await addBus(b);
+    }
+    showToast(`Added ${starterFleet.length} typical vehicles to ${depotName} fleet`);
   };
 
   const handleSaveAllocation = () => {
@@ -683,17 +727,24 @@ export default function FleetCompatibility() {
         </div>
 
         {filteredBuses.length === 0 ? (
-          <div className="p-6 text-center bg-slate-50 rounded-xl border border-dashed border-slate-300 text-xs text-slate-500">
-            <p className="font-bold text-slate-700">
-              {buses.length === 0
-                ? 'No individual buses added in Depot Bus Fleet yet.'
-                : `No buses matched in "${depotOnlyFilter ? currentRoute.depot : 'All Network'}".`}
-            </p>
-            <p className="mt-1">
-              {buses.length === 0
-                ? 'You can still allocate by Vehicle Class above, or add individual fleet numbers in the Depot Bus Fleet page.'
-                : 'Try switching to "All Network Fleet" or clearing the search filter.'}
-            </p>
+          <div className="p-6 text-center bg-slate-50 rounded-xl border border-dashed border-slate-300 text-xs text-slate-500 space-y-3">
+            <div>
+              <p className="font-bold text-slate-700">
+                {buses.length === 0
+                  ? `No individual buses added to ${currentRoute.depot} yet.`
+                  : `No buses matched in "${depotOnlyFilter ? currentRoute.depot : 'All Network'}".`}
+              </p>
+              <p className="mt-1">
+                Section 1 above selects by general Vehicle Class, while Section 2 lets you pick specific fleet numbers from your Depot Bus Fleet.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleSeedDepotFleet}
+              className="px-4 py-2 bg-stagecoach-navy hover:bg-slate-800 text-stagecoach-amber font-black text-xs rounded-xl shadow transition cursor-pointer"
+            >
+              + Load Typical Fleet into {currentRoute.depot}
+            </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[380px] overflow-y-auto pr-1">
