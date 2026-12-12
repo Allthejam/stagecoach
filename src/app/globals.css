@@ -72,6 +72,10 @@ input, textarea, select {
 }
 
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
@@ -95,8 +99,13 @@ input, textarea, select {
     break-after: page !important;
     page-break-after: always !important;
   }
-  .dossier-avoid-break {
+  .dossier-avoid-break,
+  .print-avoid-break {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
+  }
+  .print-keep-with-next {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
   }
 }

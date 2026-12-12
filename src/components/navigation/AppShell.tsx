@@ -12,7 +12,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <>
       <EnterpriseSidebar />
       <main
-        className={`flex-1 w-full min-h-screen flex flex-col transition-all ${
+        className={`flex-1 w-full min-h-screen flex flex-col transition-all print:pl-0 ${
           !loading && isAuthenticated ? 'md:pl-64' : ''
         }`}
       >

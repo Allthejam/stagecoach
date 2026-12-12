@@ -32,11 +32,11 @@ function ReportsContent() {
   if (!isAuthenticated) return <LoginPage />;
 
   return (
-    <div className="min-h-[calc(100vh-100px)] bg-slate-100 py-6">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
+    <div className="min-h-[calc(100vh-100px)] bg-slate-100 py-6 print:bg-white print:py-0">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6 print:px-0 print:space-y-0">
         
         {/* Banner */}
-        <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-wrap items-center justify-between gap-4 text-white">
+        <div className="no-print bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-wrap items-center justify-between gap-4 text-white">
           <div className="flex items-center space-x-3">
             <div className="w-10 h-10 rounded-xl bg-stagecoach-amber text-slate-950 flex items-center justify-center font-black text-lg shadow-md">
               <FileText className="w-5 h-5" />
