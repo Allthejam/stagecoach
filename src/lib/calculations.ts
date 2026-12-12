@@ -235,6 +235,79 @@ export function evaluateFleetCompatibility(
 }
 
 /**
+ * Checks whether logged hazards conflict with setting Road Clearance to "ANY (No Limits)"
+ * and calculates recommended safe dimensional limits if a conflict exists.
+ */
+export function detectAnyClearanceConflicts(hazards: HazardObservation[]): {
+  hasConflict: boolean;
+  conflictReasons: string[];
+  suggestedLimits: {
+    maxVehicleHeightM: number;
+    maxVehicleWidthM: number;
+    maxVehicleLengthM: number;
+    minTurningRadiusM: number;
+  };
+} {
+  const conflictReasons: string[] = [];
+  let maxVehicleHeightM = 4.4;
+  let maxVehicleWidthM = 2.55;
+  let maxVehicleLengthM = 15.0;
+  let minTurningRadiusM = 12.5;
+
+  hazards.forEach((hazard) => {
+    const loc = hazard.locationName || 'Route';
+
+    if (
+      hazard.category === 'Low Bridge' ||
+      hazard.vehicleRestrictions?.some((r) => r.toLowerCase().includes('double deck'))
+    ) {
+      conflictReasons.push(`"${hazard.title}" (${loc}): Double-Deckers prohibited`);
+      maxVehicleHeightM = Math.min(maxVehicleHeightM, 3.5);
+    }
+
+    if (
+      hazard.vehicleRestrictions?.some((r) => r.toLowerCase().includes('coach')) ||
+      (hazard.category === 'Tight Turning Radius' && hazard.residualScore >= 12)
+    ) {
+      conflictReasons.push(`"${hazard.title}" (${loc}): Long Coaches (15m / Tri-Axle) prohibited or restricted`);
+      maxVehicleLengthM = Math.min(maxVehicleLengthM, 12.9);
+      minTurningRadiusM = Math.min(minTurningRadiusM, 11.5);
+    }
+
+    if (hazard.weightLimitTonnes && hazard.weightLimitTonnes > 0) {
+      conflictReasons.push(`"${hazard.title}" (${loc}): Weight limit ${hazard.weightLimitTonnes}t`);
+    } else if (hazard.category === 'Weight Limit / Weak Bridge') {
+      conflictReasons.push(`"${hazard.title}" (${loc}): Weak bridge / weight restriction`);
+    }
+
+    if (
+      hazard.category === 'Narrow Bridge' ||
+      (hazard.category === 'Blind Corner / Narrow Carriageway' &&
+        (hazard.severity >= 4 || hazard.residualScore >= 12))
+    ) {
+      conflictReasons.push(`"${hazard.title}" (${loc}): Narrow carriageway / bridge width restriction`);
+      maxVehicleWidthM = Math.min(maxVehicleWidthM, 2.35);
+      maxVehicleLengthM = Math.min(maxVehicleLengthM, 10.8);
+    }
+
+    if (hazard.category === 'Turning Area (Reversing)' || hazard.category === 'Tight Turning Radius') {
+      minTurningRadiusM = Math.min(minTurningRadiusM, 10.5);
+    }
+  });
+
+  return {
+    hasConflict: conflictReasons.length > 0,
+    conflictReasons,
+    suggestedLimits: {
+      maxVehicleHeightM,
+      maxVehicleWidthM,
+      maxVehicleLengthM,
+      minTurningRadiusM,
+    },
+  };
+}
+
+/**
  * Converts Kilometres to Statute Miles
  */
 export function kmToMiles(km: number): number {

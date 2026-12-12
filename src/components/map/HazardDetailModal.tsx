@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouteContext } from '@/context/RouteContext';
-import { getRiskLevel } from '@/lib/calculations';
+import { getRiskLevel, detectAnyClearanceConflicts } from '@/lib/calculations';
 import { compressImageFile } from '@/lib/storage';
 import {
   HazardCategory,
@@ -49,6 +49,7 @@ export default function HazardDetailModal() {
   const {
     selectedHazardForModal,
     setSelectedHazardForModal,
+    currentRoute,
     updateCurrentRoute,
     showConfirmModal,
     showToast,
@@ -159,14 +160,44 @@ export default function HazardDetailModal() {
       photos,
     };
 
-    updateCurrentRoute((prev) => ({
-      ...prev,
-      hazards: prev.hazards.map((h) => (h.id === updatedHazard.id ? updatedHazard : h)),
-    }));
+    const commitHazardEdit = (disableUnlimitedClearance: boolean) => {
+      updateCurrentRoute((prev) => {
+        const nextHazards = prev.hazards.map((h) => (h.id === updatedHazard.id ? updatedHazard : h));
+        const nextSuggested = detectAnyClearanceConflicts(nextHazards).suggestedLimits;
+        return {
+          ...prev,
+          hazards: nextHazards,
+          vehicleRestrictions: disableUnlimitedClearance
+            ? {
+                ...prev.vehicleRestrictions,
+                unlimitedClearance: false,
+                ...nextSuggested,
+              }
+            : prev.vehicleRestrictions,
+        };
+      });
 
-    setSelectedHazardForModal(updatedHazard);
-    setIsEditing(false);
-    showToast(`Updated hazard "${updatedHazard.title}"`);
+      setSelectedHazardForModal(updatedHazard);
+      setIsEditing(false);
+      showToast(
+        disableUnlimitedClearance
+          ? `Updated "${updatedHazard.title}" & switched Road Clearance off "ANY"`
+          : `Updated hazard "${updatedHazard.title}"`
+      );
+    };
+
+    const hazardConflict = detectAnyClearanceConflicts([updatedHazard]);
+    if (currentRoute?.vehicleRestrictions?.unlimitedClearance && hazardConflict.hasConflict) {
+      showConfirmModal({
+        title: 'Conflict With Route "ANY" Clearance',
+        message: `This route's Road Clearance is currently set to "ANY (No Limits)", which conflicts with this hazard (${hazardConflict.conflictReasons.join('; ')}). Confirm to save changes and automatically switch Road Clearance off "ANY" to safe dimensional limits.`,
+        confirmText: 'Save Changes & Remove "ANY"',
+        onConfirm: () => commitHazardEdit(true),
+      });
+      return;
+    }
+
+    commitHazardEdit(false);
   };
 
   const handleDeleteHazard = () => {

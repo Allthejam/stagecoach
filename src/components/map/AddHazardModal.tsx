@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouteContext } from '@/context/RouteContext';
 import { HazardCategory, HazardObservation, HazardSeverity, HazardLikelihood, HazardCoverageType, HazardSeasonality, RouteDirection } from '@/types/route';
-import { getRiskLevel } from '@/lib/calculations';
+import { getRiskLevel, detectAnyClearanceConflicts } from '@/lib/calculations';
 import { compressImageFile } from '@/lib/storage';
 import { AlertTriangle, Camera, X, ShieldCheck, Gauge, Bus, MapPin } from 'lucide-react';
 
@@ -35,7 +35,9 @@ export default function AddHazardModal() {
     setPendingEndCoords,
     convertingStopId,
     setConvertingStopId,
+    currentRoute,
     updateCurrentRoute,
+    showConfirmModal,
     showToast,
     setActiveTab,
     setGisToolMode,
@@ -190,23 +192,51 @@ export default function AddHazardModal() {
       timestamp: new Date().toISOString(),
     };
 
-    updateCurrentRoute((prev) => ({
-      ...prev,
-      hazards: [...prev.hazards, newHazard],
-      stops: convertingStopId
-        ? prev.stops.filter((s) => s.id !== convertingStopId)
-        : prev.stops,
-    }));
+    const commitNewHazard = (disableUnlimitedClearance: boolean) => {
+      updateCurrentRoute((prev) => {
+        const nextHazards = [...prev.hazards, newHazard];
+        const nextSuggested = detectAnyClearanceConflicts(nextHazards).suggestedLimits;
+        return {
+          ...prev,
+          hazards: nextHazards,
+          stops: convertingStopId
+            ? prev.stops.filter((s) => s.id !== convertingStopId)
+            : prev.stops,
+          vehicleRestrictions: disableUnlimitedClearance
+            ? {
+                ...prev.vehicleRestrictions,
+                unlimitedClearance: false,
+                ...nextSuggested,
+              }
+            : prev.vehicleRestrictions,
+        };
+      });
 
-    const wasConverted = Boolean(convertingStopId);
-    setConvertingStopId(null);
-    setPendingEndCoords(null);
-    setIsAddHazardModalOpen(false);
-    showToast(
-      wasConverted
-        ? `Converted stop to Hazard: "${newHazard.title}" (Residual Risk ${residualScore})`
-        : `Logged Hazard: "${newHazard.title}" (Residual Risk ${residualScore})`
-    );
+      const wasConverted = Boolean(convertingStopId);
+      setConvertingStopId(null);
+      setPendingEndCoords(null);
+      setIsAddHazardModalOpen(false);
+      showToast(
+        disableUnlimitedClearance
+          ? `Logged Hazard "${newHazard.title}" & switched Road Clearance off "ANY"`
+          : wasConverted
+          ? `Converted stop to Hazard: "${newHazard.title}" (Residual Risk ${residualScore})`
+          : `Logged Hazard: "${newHazard.title}" (Residual Risk ${residualScore})`
+      );
+    };
+
+    const hazardConflict = detectAnyClearanceConflicts([newHazard]);
+    if (currentRoute?.vehicleRestrictions?.unlimitedClearance && hazardConflict.hasConflict) {
+      showConfirmModal({
+        title: 'Conflict With Route "ANY" Clearance',
+        message: `This route's Road Clearance is currently set to "ANY (No Limits)", which conflicts with this hazard (${hazardConflict.conflictReasons.join('; ')}). Confirm to save the hazard and automatically switch Road Clearance off "ANY" to safe dimensional limits.`,
+        confirmText: 'Save Hazard & Remove "ANY"',
+        onConfirm: () => commitNewHazard(true),
+      });
+      return;
+    }
+
+    commitNewHazard(false);
   };
 
   return (

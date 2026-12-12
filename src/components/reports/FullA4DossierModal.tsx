@@ -4,7 +4,7 @@ import React, { useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouteContext } from '@/context/RouteContext';
 import { useFleetContext, VEHICLE_TYPE_LABELS } from '@/context/FleetContext';
-import { getRiskLevel, calculateRouteOverallRisk } from '@/lib/calculations';
+import { getRiskLevel, calculateRouteOverallRisk, detectAnyClearanceConflicts } from '@/lib/calculations';
 import { StopType } from '@/types/route';
 import RiskMatrix5x5 from '@/components/hazards/RiskMatrix5x5';
 import {
@@ -93,6 +93,8 @@ export default function FullA4DossierModal() {
   const recommendedTypes = vr.recommendedVehicleTypes || [];
   const backupTypes = vr.backupVehicleTypes || [];
   const routeOverallRisk = calculateRouteOverallRisk(hazards, currentRoute.totalDistanceKm);
+  const anyConflicts = detectAnyClearanceConflicts(hazards);
+  const anyLabel = vr.unlimitedClearance && anyConflicts.hasConflict ? 'ANY*' : 'ANY';
 
   const handlePrintNow = () => {
     window.print();
@@ -226,28 +228,33 @@ export default function FullA4DossierModal() {
               <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
                 <span className="text-slate-400 block text-[10px]">Max Height</span>
                 <strong className="text-base font-black text-white">
-                  {vr.unlimitedClearance ? 'ANY' : `${vr.maxVehicleHeightM ?? 4.4} m`}
+                  {vr.unlimitedClearance ? anyLabel : `${vr.maxVehicleHeightM ?? 4.4} m`}
                 </strong>
               </div>
               <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
                 <span className="text-slate-400 block text-[10px]">Max Width</span>
                 <strong className="text-base font-black text-amber-300">
-                  {vr.unlimitedClearance ? 'ANY' : `${vr.maxVehicleWidthM ?? 2.55} m`}
+                  {vr.unlimitedClearance ? anyLabel : `${vr.maxVehicleWidthM ?? 2.55} m`}
                 </strong>
               </div>
               <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
                 <span className="text-slate-400 block text-[10px]">Max Length</span>
                 <strong className="text-base font-black text-sky-300">
-                  {vr.unlimitedClearance ? 'ANY' : `${vr.maxVehicleLengthM ?? 15.0} m`}
+                  {vr.unlimitedClearance ? anyLabel : `${vr.maxVehicleLengthM ?? 15.0} m`}
                 </strong>
               </div>
               <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
                 <span className="text-slate-400 block text-[10px]">Min Turning Radius</span>
                 <strong className="text-base font-black text-white">
-                  {vr.unlimitedClearance ? 'ANY' : `${vr.minTurningRadiusM ?? 12.5} m`}
+                  {vr.unlimitedClearance ? anyLabel : `${vr.minTurningRadiusM ?? 12.5} m`}
                 </strong>
               </div>
             </div>
+            {vr.unlimitedClearance && anyConflicts.hasConflict && (
+              <p className="text-[11px] text-amber-300 font-semibold">
+                * Unrestricted road corridor except for specific hazard prohibitions / bridge weight limits logged in Section 3.
+              </p>
+            )}
           </div>
 
           {/* Dossier Contents Index */}
@@ -473,25 +480,25 @@ export default function FullA4DossierModal() {
             <div>
               <span className="text-[10px] text-slate-400 block uppercase">Max Height</span>
               <strong className="font-black text-white">
-                {vr.unlimitedClearance ? 'ANY' : `${vr.maxVehicleHeightM ?? 4.4} m`}
+                {vr.unlimitedClearance ? anyLabel : `${vr.maxVehicleHeightM ?? 4.4} m`}
               </strong>
             </div>
             <div>
               <span className="text-[10px] text-slate-400 block uppercase">Max Width</span>
               <strong className="font-black text-amber-300">
-                {vr.unlimitedClearance ? 'ANY' : `${vr.maxVehicleWidthM ?? 2.55} m`}
+                {vr.unlimitedClearance ? anyLabel : `${vr.maxVehicleWidthM ?? 2.55} m`}
               </strong>
             </div>
             <div>
               <span className="text-[10px] text-slate-400 block uppercase">Max Length</span>
               <strong className="font-black text-sky-300">
-                {vr.unlimitedClearance ? 'ANY' : `${vr.maxVehicleLengthM ?? 15.0} m`}
+                {vr.unlimitedClearance ? anyLabel : `${vr.maxVehicleLengthM ?? 15.0} m`}
               </strong>
             </div>
             <div>
               <span className="text-[10px] text-slate-400 block uppercase">Min Turning Radius</span>
               <strong className="font-black text-white">
-                {vr.unlimitedClearance ? 'ANY' : `${vr.minTurningRadiusM ?? 12.5} m`}
+                {vr.unlimitedClearance ? anyLabel : `${vr.minTurningRadiusM ?? 12.5} m`}
               </strong>
             </div>
           </div>
