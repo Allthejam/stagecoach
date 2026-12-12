@@ -121,6 +121,9 @@ interface RouteContextType {
   setPendingEndCoords: (coords: [number, number] | null) => void;
   pendingStopType: StopType | null;
   setPendingStopType: (type: StopType | null) => void;
+  convertingStopId: string | null;
+  setConvertingStopId: (stopId: string | null) => void;
+  convertStopToHazard: (stop: RouteStop) => void;
   
   // Modals
   isAddStopModalOpen: boolean;
@@ -174,6 +177,7 @@ export function RouteProvider({ children }: { children: ReactNode }) {
   const [pendingCoords, setPendingCoords] = useState<[number, number] | null>(null);
   const [pendingEndCoords, setPendingEndCoords] = useState<[number, number] | null>(null);
   const [pendingStopType, setPendingStopType] = useState<StopType | null>(null);
+  const [convertingStopId, setConvertingStopId] = useState<string | null>(null);
   const [isAddStopModalOpen, setIsAddStopModalOpen] = useState(false);
   const [isAddHazardModalOpen, setIsAddHazardModalOpen] = useState(false);
   const [selectedHazardForModal, setSelectedHazardForModal] = useState<HazardObservation | null>(null);
@@ -983,6 +987,15 @@ export function RouteProvider({ children }: { children: ReactNode }) {
     showToast('Stop categorisations successfully updated');
   };
 
+  const convertStopToHazard = (stop: RouteStop) => {
+    setPendingEndCoords(null);
+    setPendingCoords([stop.lat, stop.lng]);
+    setConvertingStopId(stop.id);
+    setIsCategorisationWizardOpen(false);
+    setIsAddHazardModalOpen(true);
+    showToast(`Converting "${stop.name}" into a geotagged hazard`);
+  };
+
   return (
     <RouteContext.Provider
       value={{
@@ -1050,6 +1063,9 @@ export function RouteProvider({ children }: { children: ReactNode }) {
         setPendingEndCoords,
         pendingStopType,
         setPendingStopType,
+        convertingStopId,
+        setConvertingStopId,
+        convertStopToHazard,
         isAddStopModalOpen,
         setIsAddStopModalOpen,
         isAddHazardModalOpen,

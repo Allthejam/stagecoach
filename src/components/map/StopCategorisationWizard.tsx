@@ -63,7 +63,8 @@ export default function StopCategorisationWizard() {
     batchUpdateStopCategories,
     setIsSurveySummaryModalOpen,
     surveyStatus,
-    showConfirmModal
+    showConfirmModal,
+    convertStopToHazard
   } = useRouteContext();
 
   const [stopsList, setStopsList] = useState<RouteStop[]>([]);
@@ -264,6 +265,14 @@ export default function StopCategorisationWizard() {
                     <span className="text-[11px] font-mono text-slate-400 bg-slate-900 px-2 py-1 rounded-lg border border-slate-800">
                       {stop.lat.toFixed(4)}, {stop.lng.toFixed(4)}
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => convertStopToHazard(stop)}
+                      className="px-2 py-1 rounded-lg bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 border border-orange-500/40 text-[10px] font-bold transition cursor-pointer"
+                      title="Convert this stop pin into a geotagged hazard"
+                    >
+                      ⚠️ To Hazard
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleDeleteStop(stop)}

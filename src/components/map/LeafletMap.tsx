@@ -76,6 +76,7 @@ export default function LeafletMap() {
     setIsCategorisationWizardOpen,
     updateCurrentRoute,
     showConfirmModal,
+    convertStopToHazard,
   } = useRouteContext();
 
   const { openPermissionsModal, requestGpsPermission, gpsPermission } = usePwa();
@@ -671,11 +672,14 @@ export default function LeafletMap() {
           Dwell Time: <strong>${stop.dwellMinutes} min</strong>
         </div>
         ${stop.notes ? `<div style="font-size: 10px; color: #64748b; margin-top: 4px; font-style: italic;">${stop.notes}</div>` : ''}
-        <div style="display: flex; gap: 6px; margin-top: 8px;">
-          <button id="edit-stop-btn-${stop.id}" style="flex: 1; background: #0f172a; color: #fbbf24; border: 1px solid #334155; border-radius: 8px; padding: 6px; font-size: 11px; font-weight: 700; cursor: pointer;">
+        <div style="display: flex; gap: 5px; margin-top: 8px;">
+          <button id="edit-stop-btn-${stop.id}" style="flex: 1; background: #0f172a; color: #fbbf24; border: 1px solid #334155; border-radius: 8px; padding: 6px 4px; font-size: 11px; font-weight: 700; cursor: pointer;">
             ✏️ Edit
           </button>
-          <button id="remove-stop-btn-${stop.id}" style="flex: 1; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 8px; padding: 6px; font-size: 11px; font-weight: 700; cursor: pointer;">
+          <button id="hazard-stop-btn-${stop.id}" style="flex: 1; background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; border-radius: 8px; padding: 6px 4px; font-size: 11px; font-weight: 700; cursor: pointer;">
+            ⚠️ Hazard
+          </button>
+          <button id="remove-stop-btn-${stop.id}" style="flex: 1; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 8px; padding: 6px 4px; font-size: 11px; font-weight: 700; cursor: pointer;">
             🗑️ Remove
           </button>
         </div>
@@ -690,6 +694,14 @@ export default function LeafletMap() {
             ev.stopPropagation();
             marker.closePopup();
             setIsCategorisationWizardOpen(true);
+          };
+        }
+        const hazardBtn = document.getElementById(`hazard-stop-btn-${stop.id}`);
+        if (hazardBtn) {
+          hazardBtn.onclick = (ev) => {
+            ev.stopPropagation();
+            marker.closePopup();
+            convertStopToHazard(stop);
           };
         }
         const removeBtn = document.getElementById(`remove-stop-btn-${stop.id}`);

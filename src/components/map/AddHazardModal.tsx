@@ -33,6 +33,8 @@ export default function AddHazardModal() {
     pendingCoords,
     pendingEndCoords,
     setPendingEndCoords,
+    convertingStopId,
+    setConvertingStopId,
     updateCurrentRoute,
     showToast,
     setActiveTab,
@@ -188,11 +190,20 @@ export default function AddHazardModal() {
     updateCurrentRoute((prev) => ({
       ...prev,
       hazards: [...prev.hazards, newHazard],
+      stops: convertingStopId
+        ? prev.stops.filter((s) => s.id !== convertingStopId)
+        : prev.stops,
     }));
 
+    const wasConverted = Boolean(convertingStopId);
+    setConvertingStopId(null);
     setPendingEndCoords(null);
     setIsAddHazardModalOpen(false);
-    showToast(`Logged Hazard: "${newHazard.title}" (Residual Risk ${residualScore})`);
+    showToast(
+      wasConverted
+        ? `Converted stop to Hazard: "${newHazard.title}" (Residual Risk ${residualScore})`
+        : `Logged Hazard: "${newHazard.title}" (Residual Risk ${residualScore})`
+    );
   };
 
   return (
@@ -228,7 +239,10 @@ export default function AddHazardModal() {
             </div>
           </div>
           <button
-            onClick={() => setIsAddHazardModalOpen(false)}
+            onClick={() => {
+              setConvertingStopId(null);
+              setIsAddHazardModalOpen(false);
+            }}
             className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
           >
             <X className="w-5 h-5" />
