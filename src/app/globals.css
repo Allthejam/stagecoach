@@ -66,7 +66,16 @@ input, textarea, select {
 }
 
 /* Print Media Styles for Official A4 Dossier */
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
 @media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   body {
     background: #ffffff !important;
     color: #000000 !important;
@@ -74,10 +83,20 @@ input, textarea, select {
   header, nav, button, .no-print {
     display: none !important;
   }
+  body.dossier-print-mode main,
+  body.dossier-print-mode aside {
+    display: none !important;
+  }
   .print-only {
     display: block !important;
   }
-  .page-break {
-    page-break-after: always;
+  .page-break,
+  .dossier-page-break {
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+  .dossier-avoid-break {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 }

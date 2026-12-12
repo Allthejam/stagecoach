@@ -9,7 +9,7 @@ import { FileText, Printer, Download, Bus, ShieldCheck } from 'lucide-react';
 
 export default function ReportsPage() {
   const { isAuthenticated, loading } = useAuthContext();
-  const { currentRoute, currentRouteId, routes, selectRoute } = useRouteContext();
+  const { currentRoute, currentRouteId, routes, selectRoute, setIsDossierModalOpen } = useRouteContext();
 
   if (loading) {
     return (
@@ -58,7 +58,7 @@ export default function ReportsPage() {
             )}
 
             <button
-              onClick={() => window.print()}
+              onClick={() => setIsDossierModalOpen(true)}
               disabled={!currentRoute}
               className="inline-flex items-center space-x-2 px-4 py-2.5 bg-stagecoach-amber hover:bg-amber-500 text-slate-950 font-black text-xs rounded-xl shadow-lg transition cursor-pointer disabled:opacity-40"
             >

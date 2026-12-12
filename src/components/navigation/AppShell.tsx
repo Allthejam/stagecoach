@@ -3,6 +3,7 @@
 import React from 'react';
 import { useAuthContext } from '@/context/AuthContext';
 import EnterpriseSidebar from './EnterpriseSidebar';
+import FullA4DossierModal from '@/components/reports/FullA4DossierModal';
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, loading } = useAuthContext();
@@ -17,6 +18,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       >
         {children}
       </main>
+      <FullA4DossierModal />
     </>
   );
 }

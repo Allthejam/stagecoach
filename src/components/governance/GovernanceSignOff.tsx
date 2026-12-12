@@ -6,7 +6,7 @@ import { GovernanceSignOff as IGovernanceSignOff } from '@/types/route';
 import { ShieldCheck, CheckCircle2, FileSignature, Printer, RotateCcw, AlertTriangle } from 'lucide-react';
 
 export default function GovernanceSignOff() {
-  const { currentRoute, updateCurrentRoute, showToast } = useRouteContext();
+  const { currentRoute, updateCurrentRoute, showToast, setIsDossierModalOpen } = useRouteContext();
 
   const assessorCanvasRef = useRef<HTMLCanvasElement>(null);
   const managerCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -169,8 +169,9 @@ export default function GovernanceSignOff() {
         </div>
 
         <button
-          onClick={() => window.print()}
-          className="inline-flex items-center px-4 py-2 bg-stagecoach-navy hover:bg-slate-800 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md transition-colors"
+          type="button"
+          onClick={() => setIsDossierModalOpen(true)}
+          className="inline-flex items-center px-4 py-2 bg-stagecoach-navy hover:bg-slate-800 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md transition-colors cursor-pointer"
         >
           <Printer className="w-4 h-4 mr-1.5" />
           <span>Generate Signed Dossier</span>

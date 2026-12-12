@@ -56,7 +56,8 @@ export default function RoutesPage() {
     availableGaragesForFilter, 
     createNewRoute,
     deleteCurrentRoute,
-    showConfirmModal
+    showConfirmModal,
+    setIsDossierModalOpen
   } = useRouteContext();
 
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
@@ -213,9 +214,9 @@ export default function RoutesPage() {
           {/* Right Action Tools */}
           <div className="flex items-center space-x-2">
             <button
-              onClick={() => window.print()}
+              onClick={() => setIsDossierModalOpen(true)}
               disabled={!currentRoute}
-              className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg font-semibold border border-slate-700 transition disabled:opacity-40 flex items-center space-x-1"
+              className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg font-semibold border border-slate-700 transition disabled:opacity-40 flex items-center space-x-1 cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Print A4 Dossier</span>

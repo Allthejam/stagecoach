@@ -281,6 +281,11 @@ export default function DriverFlashcard() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {stops.map((stop, idx) => {
                 const meta = getStopMeta(stop.stopType);
+                const displayStopName = (stop.name || 'Route Stop').replace(/auto-detected\s*/gi, '').trim() || 'Route Stop';
+                const displayStopNotes =
+                  stop.notes && !/auto-detected vehicle stop during live drive/i.test(stop.notes)
+                    ? stop.notes.replace(/auto-detected\s*/gi, '').trim()
+                    : '';
                 return (
                   <div
                     key={stop.id}
@@ -290,11 +295,11 @@ export default function DriverFlashcard() {
                       <span className="text-lg shrink-0">{meta.icon}</span>
                       <div className="min-w-0">
                         <p className="font-bold text-white truncate">
-                          {idx + 1}. {stop.name}
+                          {idx + 1}. {displayStopName}
                         </p>
                         <p className="text-[10px] text-slate-400">{meta.label}</p>
-                        {stop.notes && (
-                          <p className="text-[10px] text-slate-500 truncate italic">{stop.notes}</p>
+                        {displayStopNotes && (
+                          <p className="text-[10px] text-slate-500 truncate italic">{displayStopNotes}</p>
                         )}
                       </div>
                     </div>

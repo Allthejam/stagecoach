@@ -77,6 +77,8 @@ interface RouteContextType {
   setIsStartLocationModalOpen: (open: boolean) => void;
   isAutoCenterMap: boolean;
   setIsAutoCenterMap: (autoCenter: boolean) => void;
+  isDossierModalOpen: boolean;
+  setIsDossierModalOpen: (open: boolean) => void;
   openStartSurveyModal: () => void;
   confirmAndStartLiveSurvey: (startCoords: [number, number], startLocationName?: string) => void;
   startLiveSurvey: () => void;
@@ -199,6 +201,7 @@ export function RouteProvider({ children }: { children: ReactNode }) {
   const [isCategorisationWizardOpen, setIsCategorisationWizardOpen] = useState(false);
   const [isStartLocationModalOpen, setIsStartLocationModalOpen] = useState(false);
   const [isAutoCenterMap, setIsAutoCenterMap] = useState(true);
+  const [isDossierModalOpen, setIsDossierModalOpen] = useState(false);
 
   const currentPauseLogRef = useRef<SurveyPauseLog | null>(null);
   const lastRecordedCoordRef = useRef<[number, number] | null>(null);
@@ -1023,6 +1026,8 @@ export function RouteProvider({ children }: { children: ReactNode }) {
         setIsStartLocationModalOpen,
         isAutoCenterMap,
         setIsAutoCenterMap,
+        isDossierModalOpen,
+        setIsDossierModalOpen,
         openStartSurveyModal,
         confirmAndStartLiveSurvey,
         startLiveSurvey,
