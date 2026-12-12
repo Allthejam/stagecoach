@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouteContext } from '@/context/RouteContext';
-import { HazardCategory, HazardObservation, HazardSeverity, HazardLikelihood, HazardCoverageType, HazardSeasonality } from '@/types/route';
+import { HazardCategory, HazardObservation, HazardSeverity, HazardLikelihood, HazardCoverageType, HazardSeasonality, RouteDirection } from '@/types/route';
 import { getRiskLevel } from '@/lib/calculations';
 import { compressImageFile } from '@/lib/storage';
 import { AlertTriangle, Camera, X, ShieldCheck, Gauge, Bus, MapPin } from 'lucide-react';
@@ -60,6 +60,7 @@ export default function AddHazardModal() {
   const [coverageType, setCoverageType] = useState<HazardCoverageType>('point');
   const [endLocationName, setEndLocationName] = useState('');
   const [seasonality, setSeasonality] = useState<HazardSeasonality>('all_year');
+  const [direction, setDirection] = useState<RouteDirection>('both');
   const [winterSeverity, setWinterSeverity] = useState<HazardSeverity>(4);
   const [winterLikelihood, setWinterLikelihood] = useState<HazardLikelihood>(4);
 
@@ -81,6 +82,7 @@ export default function AddHazardModal() {
       setProhibitCoach(false);
       setCoverageType(pendingEndCoords ? 'stretch' : 'point');
       setSeasonality('all_year');
+      setDirection('both');
       setWinterSeverity(4);
       setWinterLikelihood(4);
     }
@@ -161,6 +163,7 @@ export default function AddHazardModal() {
       id: `haz-${Date.now().toString(36)}`,
       title: title.trim(),
       category: category,
+      direction,
       coverageType,
       lat: pendingCoords[0],
       lng: pendingCoords[1],
@@ -369,22 +372,38 @@ export default function AddHazardModal() {
             )}
           </div>
           
-          {/* Category */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-              Hazard Classification *
-            </label>
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value as HazardCategory)}
-              className="w-full text-xs sm:text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl font-medium focus:outline-none focus:ring-2 focus:ring-stagecoach-blue"
-            >
-              {hazardCategories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
+          {/* Category & Direction */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                Hazard Classification *
+              </label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value as HazardCategory)}
+                className="w-full text-xs sm:text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl font-medium focus:outline-none focus:ring-2 focus:ring-stagecoach-blue"
+              >
+                {hazardCategories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                Direction
+              </label>
+              <select
+                value={direction}
+                onChange={(e) => setDirection(e.target.value as RouteDirection)}
+                className="w-full text-xs sm:text-sm px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl font-bold focus:outline-none focus:ring-2 focus:ring-stagecoach-blue"
+              >
+                <option value="both">Both Ways</option>
+                <option value="outbound">➡️ Outbound Only</option>
+                <option value="inbound">⬅️ Inbound Only</option>
+              </select>
+            </div>
           </div>
 
           {/* Title & Location */}

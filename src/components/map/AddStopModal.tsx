@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouteContext } from '@/context/RouteContext';
-import { RouteStop, StopType } from '@/types/route';
+import { RouteStop, StopType, RouteDirection } from '@/types/route';
 import { MapPin, X, Clock, AlertTriangle } from 'lucide-react';
 
 export default function AddStopModal() {
@@ -19,6 +19,7 @@ export default function AddStopModal() {
   const [name, setName] = useState('');
   const [stopType, setStopType] = useState<StopType>('bus_stop_regular');
   const [dwellMinutes, setDwellMinutes] = useState(1);
+  const [direction, setDirection] = useState<RouteDirection>('both');
   const [notes, setNotes] = useState('');
 
   useEffect(() => {
@@ -29,6 +30,7 @@ export default function AddStopModal() {
       setName('');
       setNotes('');
       setDwellMinutes(1);
+      setDirection('both');
     }
   }, [isAddStopModalOpen, pendingStopType]);
 
@@ -42,6 +44,7 @@ export default function AddStopModal() {
       id: `stop-${Date.now().toString(36)}`,
       name: name.trim(),
       stopType: stopType,
+      direction,
       lat: pendingCoords[0],
       lng: pendingCoords[1],
       dwellMinutes: Number.isFinite(Number(dwellMinutes)) ? Number(dwellMinutes) : 1,
@@ -124,19 +127,35 @@ export default function AddStopModal() {
             </div>
           </div>
 
-          {/* Stop Name */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-              Stop / Location Name *
-            </label>
-            <input
-              type="text"
-              required
-              placeholder="e.g. Ashton Interchange Stand C, Snipe Roadworks"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full text-sm px-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-stagecoach-blue"
-            />
+          {/* Stop Name & Direction */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                Stop / Location Name *
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Ashton Interchange Stand C, Snipe Roadworks"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full text-sm px-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-stagecoach-blue"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                Direction
+              </label>
+              <select
+                value={direction}
+                onChange={(e) => setDirection(e.target.value as RouteDirection)}
+                className="w-full text-xs sm:text-sm px-3 py-2.5 border border-slate-300 rounded-xl bg-slate-50 font-bold focus:outline-none focus:ring-2 focus:ring-stagecoach-blue"
+              >
+                <option value="both">Both Ways</option>
+                <option value="outbound">➡️ Outbound</option>
+                <option value="inbound">⬅️ Inbound</option>
+              </select>
+            </div>
           </div>
 
           {/* Dwell Time */}

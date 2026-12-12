@@ -10,6 +10,71 @@ import { RouteAssessment } from '@/types/route';
 import { initialMockRoutes } from './mockData';
 
 const LOCAL_STORAGE_KEY = 'stagecoach_rra_live_v4';
+const PENDING_SYNC_KEY = 'stagecoach_rra_pending_sync_v1';
+
+export function getPendingSyncIds(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(PENDING_SYNC_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function getPendingSyncCount(): number {
+  return getPendingSyncIds().length;
+}
+
+function addPendingSyncId(routeId: string) {
+  if (typeof window === 'undefined') return;
+  try {
+    const current = getPendingSyncIds();
+    if (!current.includes(routeId)) {
+      localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify([...current, routeId]));
+    }
+  } catch {}
+}
+
+function removePendingSyncId(routeId: string) {
+  if (typeof window === 'undefined') return;
+  try {
+    const current = getPendingSyncIds();
+    const next = current.filter((id) => id !== routeId);
+    localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify(next));
+  } catch {}
+}
+
+export async function flushPendingSyncQueue(): Promise<{ synced: number; remaining: number }> {
+  if (typeof window === 'undefined') return { synced: 0, remaining: 0 };
+  const pendingIds = getPendingSyncIds();
+  if (pendingIds.length === 0) return { synced: 0, remaining: 0 };
+  if (!navigator.onLine || !isFirebaseConfigured || !db) {
+    return { synced: 0, remaining: pendingIds.length };
+  }
+
+  const localRoutes = readLocalRoutes();
+  let synced = 0;
+
+  for (const id of pendingIds) {
+    const route = localRoutes.find((r) => r.id === id);
+    if (!route) {
+      removePendingSyncId(id);
+      continue;
+    }
+    try {
+      const firestorePayload = serializeRouteForFirestore(route);
+      await setDoc(doc(db, 'routes', route.id), firestorePayload, { merge: true });
+      removePendingSyncId(id);
+      synced += 1;
+    } catch (err) {
+      console.warn(`Pending sync failed for route ${id}:`, err);
+    }
+  }
+
+  return { synced, remaining: getPendingSyncCount() };
+}
 
 function stripUndefined<T>(value: T): T {
   if (Array.isArray(value)) {
@@ -192,11 +257,17 @@ export async function saveRoute(route: RouteAssessment): Promise<void> {
 
   // Sync to Cloud Firestore if configured (serialized to avoid nested arrays)
   if (isFirebaseConfigured && db) {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      addPendingSyncId(route.id);
+      return;
+    }
     try {
       const firestorePayload = serializeRouteForFirestore(route);
       await setDoc(doc(db, 'routes', route.id), firestorePayload, { merge: true });
+      removePendingSyncId(route.id);
     } catch (err) {
-      console.warn('Firestore sync failed, saved locally only', err);
+      addPendingSyncId(route.id);
+      console.warn('Firestore sync failed, queued for offline sync', err);
     }
   }
 }

@@ -661,8 +661,9 @@ export default function LeafletMap() {
       
       const stopPopupDiv = document.createElement('div');
       stopPopupDiv.style.fontFamily = 'inherit';
-      stopPopupDiv.style.minWidth = '195px';
+      stopPopupDiv.style.minWidth = '205px';
       stopPopupDiv.style.padding = '4px';
+      const cleanPopupNotes = stop.notes && !/auto-detected vehicle stop during live drive/i.test(stop.notes) ? stop.notes : '';
       stopPopupDiv.innerHTML = `
         <div style="font-weight: 800; font-size: 13px; color: #0f172a;">${stop.name}</div>
         <div style="font-size: 11px; color: #475569; margin-top: 2px;">
@@ -671,8 +672,12 @@ export default function LeafletMap() {
         <div style="font-size: 11px; color: #475569;">
           Dwell Time: <strong>${stop.dwellMinutes} min</strong>
         </div>
-        ${stop.notes ? `<div style="font-size: 10px; color: #64748b; margin-top: 4px; font-style: italic;">${stop.notes}</div>` : ''}
-        <div style="display: flex; gap: 5px; margin-top: 8px;">
+        ${stop.direction && stop.direction !== 'both' ? `<div style="font-size: 10px; font-weight: 700; color: #1d4ed8; margin-top: 2px;">${stop.direction === 'outbound' ? '➡️ Outbound Only' : stop.direction === 'inbound' ? '⬅️ Inbound Only' : '🔄 Circular'}</div>` : ''}
+        ${cleanPopupNotes ? `<div style="font-size: 10px; color: #64748b; margin-top: 4px; font-style: italic;">${cleanPopupNotes}</div>` : ''}
+        <a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${stop.lat},${stop.lng}" target="_blank" rel="noopener noreferrer" style="display: block; text-align: center; margin-top: 8px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 8px; padding: 5px; font-size: 11px; font-weight: 700; text-decoration: none;">
+          📷 Open in Google Street View
+        </a>
+        <div style="display: flex; gap: 5px; margin-top: 6px;">
           <button id="edit-stop-btn-${stop.id}" style="flex: 1; background: #0f172a; color: #fbbf24; border: 1px solid #334155; border-radius: 8px; padding: 6px 4px; font-size: 11px; font-weight: 700; cursor: pointer;">
             ✏️ Edit
           </button>
@@ -811,6 +816,7 @@ export default function LeafletMap() {
           </span>
         </div>
         <div style="font-weight: 800; font-size: 13px; color: #0f172a; line-height: 1.3;">${hazard.title}</div>
+        ${hazard.direction && hazard.direction !== 'both' ? `<div style="font-size:10px;font-weight:800;color:#1d4ed8;margin-top:3px;">${hazard.direction === 'outbound' ? '➡️ Outbound Only' : hazard.direction === 'inbound' ? '⬅️ Inbound Only' : '🔄 Circular'}</div>` : ''}
         ${scopeBadge || seasonBadge || hazard.weightLimitTonnes || hazard.speedLimitMph ? `<div style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px;">${scopeBadge ? `<span style="font-size:10px;font-weight:700;background:#ffedd5;color:#9a3412;padding:1px 6px;border-radius:6px;">${scopeBadge}</span>` : ''}${seasonBadge ? `<span style="font-size:10px;font-weight:700;background:#e0f2fe;color:#075985;padding:1px 6px;border-radius:6px;">${seasonBadge}</span>` : ''}${hazard.weightLimitTonnes ? `<span style="font-size:10px;font-weight:800;background:#fef3c7;color:#92400e;padding:1px 6px;border-radius:6px;">⚖️ Max ${hazard.weightLimitTonnes}t</span>` : ''}${hazard.speedLimitMph ? `<span style="font-size:10px;font-weight:800;background:#f1f5f9;color:#0f172a;padding:1px 6px;border-radius:6px;">🚦 ${hazard.speedLimitMph} mph</span>` : ''}</div>` : ''}
         <div style="font-size: 11px; color: #475569; margin-top: 2px;">📍 ${hazard.locationName}${hazard.endLocationName ? ` → ${hazard.endLocationName}` : ''}</div>
         ${hazard.riskDescription ? `<div style="font-size: 11px; color: #991b1b; margin-top: 4px;"><strong>Risk:</strong> ${hazard.riskDescription}</div>` : ''}
@@ -818,7 +824,10 @@ export default function LeafletMap() {
           🛡️ <strong>Control:</strong> ${hazard.controlMeasure || hazard.controlMeasures}
         </div>
         ${photosHtml}
-        <button id="view-hazard-btn-${hazard.id}" style="margin-top: 8px; width: 100%; background: #002D62; color: white; border: none; border-radius: 8px; padding: 6px; font-size: 11px; font-weight: 700; cursor: pointer;">
+        <a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${hazard.lat},${hazard.lng}" target="_blank" rel="noopener noreferrer" style="display: block; text-align: center; margin-top: 8px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 8px; padding: 5px; font-size: 11px; font-weight: 700; text-decoration: none;">
+          📷 Open in Google Street View
+        </a>
+        <button id="view-hazard-btn-${hazard.id}" style="margin-top: 6px; width: 100%; background: #002D62; color: white; border: none; border-radius: 8px; padding: 6px; font-size: 11px; font-weight: 700; cursor: pointer;">
           View Full Assessment Details
         </button>
       `;

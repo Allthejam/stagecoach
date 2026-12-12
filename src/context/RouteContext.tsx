@@ -18,7 +18,9 @@ import {
   getAllRoutes, 
   saveRoute, 
   deleteRoute as deleteRouteApi, 
-  resetMockData as resetMockDataApi
+  resetMockData as resetMockDataApi,
+  getPendingSyncCount,
+  flushPendingSyncQueue
 } from '@/lib/firestore';
 import { 
   calculateTotalRouteDistanceKm, 
@@ -79,6 +81,13 @@ interface RouteContextType {
   setIsAutoCenterMap: (autoCenter: boolean) => void;
   isDossierModalOpen: boolean;
   setIsDossierModalOpen: (open: boolean) => void;
+  isOnline: boolean;
+  pendingSyncCount: number;
+  isSyncing: boolean;
+  syncNow: () => Promise<void>;
+  archivedRoutes: RouteAssessment[];
+  archiveAndRenewRoute: (routeId: string) => void;
+  addDriverAcknowledgement: (driverName: string, driverNumber?: string) => void;
   openStartSurveyModal: () => void;
   confirmAndStartLiveSurvey: (startCoords: [number, number], startLocationName?: string) => void;
   startLiveSurvey: () => void;
@@ -206,6 +215,64 @@ export function RouteProvider({ children }: { children: ReactNode }) {
   const [isStartLocationModalOpen, setIsStartLocationModalOpen] = useState(false);
   const [isAutoCenterMap, setIsAutoCenterMap] = useState(true);
   const [isDossierModalOpen, setIsDossierModalOpen] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  const syncNow = async () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setPendingSyncCount(getPendingSyncCount());
+      showToast('Device is offline — changes saved locally & queued');
+      return;
+    }
+    setIsSyncing(true);
+    try {
+      const { synced, remaining } = await flushPendingSyncQueue();
+      setPendingSyncCount(remaining);
+      if (synced > 0) {
+        showToast(`☁️ Synced ${synced} pending route(s) to cloud`);
+      } else if (remaining === 0) {
+        showToast('☁️ All routes are up to date in cloud');
+      }
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    setIsOnline(navigator.onLine);
+    setPendingSyncCount(getPendingSyncCount());
+    if (navigator.onLine && getPendingSyncCount() > 0) {
+      flushPendingSyncQueue().then(({ remaining }) => setPendingSyncCount(remaining));
+    }
+
+    const handleOnline = async () => {
+      setIsOnline(true);
+      const count = getPendingSyncCount();
+      if (count > 0) {
+        setIsSyncing(true);
+        const { synced, remaining } = await flushPendingSyncQueue();
+        setIsSyncing(false);
+        setPendingSyncCount(remaining);
+        if (synced > 0) {
+          showToast(`☁️ Back online — synced ${synced} route(s) to cloud`);
+        }
+      }
+    };
+
+    const handleOffline = () => {
+      setIsOnline(false);
+      showToast('📶 Signal lost — offline mode active (changes will auto-sync)');
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   const currentPauseLogRef = useRef<SurveyPauseLog | null>(null);
   const lastRecordedCoordRef = useRef<[number, number] | null>(null);
@@ -340,9 +407,14 @@ export function RouteProvider({ children }: { children: ReactNode }) {
     setSelectedGarageFilterState(garage);
   };
 
-  // Filter routes based on 3-tier cascading selections
+  // Filter routes based on 3-tier cascading selections (active non-archived routes only)
+  const archivedRoutes = useMemo(() => {
+    return routes.filter((r) => Boolean(r.isArchived));
+  }, [routes]);
+
   const filteredRoutes = useMemo(() => {
     return routes.filter(r => {
+      if (r.isArchived) return false;
       const rRegion = (r.region || r.operatingCompany || '').toLowerCase().trim();
       const rDepot = (r.depot || '').toLowerCase().trim();
       
@@ -410,7 +482,9 @@ export function RouteProvider({ children }: { children: ReactNode }) {
           updatedAt: new Date().toISOString(),
         };
 
-        saveRoute(finalized);
+        saveRoute(finalized).then(() => {
+          setPendingSyncCount(getPendingSyncCount());
+        });
         return finalized;
       })
     );
@@ -996,6 +1070,81 @@ export function RouteProvider({ children }: { children: ReactNode }) {
     showToast(`Converting "${stop.name}" into a geotagged hazard`);
   };
 
+  const archiveAndRenewRoute = (routeId: string) => {
+    const target = routes.find((r) => r.id === routeId);
+    if (!target) return;
+
+    const nowIso = new Date().toISOString();
+    const todayStr = nowIso.split('T')[0];
+    const nextYearStr = new Date(Date.now() + 365 * 86400000).toISOString().split('T')[0];
+
+    const archivedCopy: RouteAssessment = {
+      ...target,
+      isArchived: true,
+      archivedAt: nowIso,
+      archivedReason: 'Annual Renewal / Re-Assessment',
+      revisionHistory: [
+        ...(target.revisionHistory || []),
+        {
+          id: 'rev_' + Date.now(),
+          timestamp: nowIso,
+          author: target.governance?.managerName || target.assessorName,
+          summary: 'Moved to Archive for annual re-assessment',
+        },
+      ],
+    };
+
+    const renewedRoute: RouteAssessment = {
+      ...target,
+      id: `SC-RRA-${Date.now().toString(36).toUpperCase()}`,
+      status: 'Draft',
+      assessmentDate: todayStr,
+      reviewDate: nextYearStr,
+      approvedAt: undefined,
+      expiresAt: undefined,
+      isArchived: false,
+      archivedAt: undefined,
+      archivedReason: undefined,
+      governance: {
+        ...target.governance,
+        status: 'DRAFT',
+        managerSignature: undefined,
+        managerDate: undefined,
+      },
+      revisionHistory: [
+        {
+          id: 'rev_new_' + Date.now(),
+          timestamp: nowIso,
+          author: target.assessorName,
+          summary: `Renewed from archived assessment ${target.id}`,
+        },
+      ],
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    setRoutes((prev) => [renewedRoute, ...prev.map((r) => (r.id === routeId ? archivedCopy : r))]);
+    setCurrentRouteId(renewedRoute.id);
+    saveRoute(archivedCopy);
+    saveRoute(renewedRoute);
+    showToast(`Archived previous RRA & created new annual Draft for Route ${target.routeNumber}`);
+  };
+
+  const addDriverAcknowledgement = (driverName: string, driverNumber?: string) => {
+    if (!currentRoute || !driverName.trim()) return;
+    const entry = {
+      id: 'drv_' + Date.now().toString(36),
+      driverName: driverName.trim(),
+      driverNumber: driverNumber?.trim() || undefined,
+      acknowledgedAt: new Date().toISOString(),
+    };
+    updateCurrentRoute((prev) => ({
+      ...prev,
+      driverAcknowledgements: [entry, ...(prev.driverAcknowledgements || [])],
+    }));
+    showToast(`Recorded Driver Read & Understood sign-off for ${entry.driverName}`);
+  };
+
   return (
     <RouteContext.Provider
       value={{
@@ -1041,6 +1190,13 @@ export function RouteProvider({ children }: { children: ReactNode }) {
         setIsAutoCenterMap,
         isDossierModalOpen,
         setIsDossierModalOpen,
+        isOnline,
+        pendingSyncCount,
+        isSyncing,
+        syncNow,
+        archivedRoutes,
+        archiveAndRenewRoute,
+        addDriverAcknowledgement,
         openStartSurveyModal,
         confirmAndStartLiveSurvey,
         startLiveSurvey,

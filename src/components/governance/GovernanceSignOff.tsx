@@ -6,7 +6,7 @@ import { GovernanceSignOff as IGovernanceSignOff } from '@/types/route';
 import { ShieldCheck, CheckCircle2, FileSignature, Printer, RotateCcw, AlertTriangle } from 'lucide-react';
 
 export default function GovernanceSignOff() {
-  const { currentRoute, updateCurrentRoute, showToast, setIsDossierModalOpen } = useRouteContext();
+  const { currentRoute, updateCurrentRoute, showToast, setIsDossierModalOpen, archiveAndRenewRoute, showConfirmModal } = useRouteContext();
 
   const assessorCanvasRef = useRef<HTMLCanvasElement>(null);
   const managerCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -139,10 +139,28 @@ export default function GovernanceSignOff() {
       managerSignature: managerSig,
     };
 
+    const now = new Date();
+    const oneYearLater = new Date(now.getTime() + 365 * 86400000);
+    const isApproving = updatedGov.status === 'APPROVED';
+
     updateCurrentRoute((prev) => ({
       ...prev,
       governance: updatedGov,
-      status: updatedGov.status === 'APPROVED' ? 'Approved' : 'Requires Review',
+      status: isApproving ? 'Approved' : 'Requires Review',
+      approvedAt: isApproving ? (prev.approvedAt || now.toISOString()) : prev.approvedAt,
+      expiresAt: isApproving ? (prev.expiresAt || oneYearLater.toISOString()) : prev.expiresAt,
+      reviewDate: isApproving ? oneYearLater.toISOString().split('T')[0] : prev.reviewDate,
+      revisionHistory: [
+        ...(prev.revisionHistory || []),
+        {
+          id: 'rev_' + Date.now(),
+          timestamp: now.toISOString(),
+          author: isApproving ? updatedGov.managerName : updatedGov.assessorName,
+          summary: isApproving
+            ? `Approved for 1 year (Expires ${oneYearLater.toISOString().split('T')[0]})`
+            : `Governance status updated to ${updatedGov.status.replace(/_/g, ' ')}`,
+        },
+      ],
     }));
 
     showToast(`Governance sign-off recorded for Route ${currentRoute.routeNumber}`);
@@ -168,15 +186,51 @@ export default function GovernanceSignOff() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsDossierModalOpen(true)}
-          className="inline-flex items-center px-4 py-2 bg-stagecoach-navy hover:bg-slate-800 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md transition-colors cursor-pointer"
-        >
-          <Printer className="w-4 h-4 mr-1.5" />
-          <span>Generate Signed Dossier</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {!currentRoute.isArchived && (
+            <button
+              type="button"
+              onClick={() => {
+                showConfirmModal({
+                  title: `Archive & Renew Route ${currentRoute.routeNumber}?`,
+                  message: 'This moves the current assessment into the Archived Assessments history and creates a fresh Draft copy for the new annual review.',
+                  confirmText: 'Archive & Renew',
+                  isDestructive: false,
+                  onConfirm: () => archiveAndRenewRoute(currentRoute.id),
+                });
+              }}
+              className="inline-flex items-center px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black shadow transition-colors cursor-pointer"
+            >
+              <span>Archive & Start New Year</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setIsDossierModalOpen(true)}
+            className="inline-flex items-center px-4 py-2 bg-stagecoach-navy hover:bg-slate-800 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md transition-colors cursor-pointer"
+          >
+            <Printer className="w-4 h-4 mr-1.5" />
+            <span>Generate Signed Dossier</span>
+          </button>
+        </div>
       </div>
+
+      {/* 1-Year Approval Expiry Status Banner */}
+      {currentRoute.expiresAt && (
+        <div className={`p-4 rounded-2xl border-2 text-xs flex flex-wrap items-center justify-between gap-2 ${
+          new Date(currentRoute.expiresAt).getTime() < Date.now()
+            ? 'bg-red-50 border-red-300 text-red-900'
+            : new Date(currentRoute.expiresAt).getTime() - Date.now() < 30 * 86400000
+            ? 'bg-amber-50 border-amber-300 text-amber-900'
+            : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+        }`}>
+          <div>
+            <strong>1-Year Approval Validity:</strong> Approved {currentRoute.approvedAt?.split('T')[0]} • Expires{' '}
+            <strong>{currentRoute.expiresAt.split('T')[0]}</strong>
+            {new Date(currentRoute.expiresAt).getTime() < Date.now() && ' (EXPIRED — Annual Re-Assessment Required)'}
+          </div>
+        </div>
+      )}
 
       <form onSubmit={handleSaveSignOff} className="space-y-6">
         

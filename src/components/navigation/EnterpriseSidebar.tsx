@@ -91,6 +91,7 @@ export default function EnterpriseSidebar() {
               { label: 'Route Risk Assessments', href: '/routes', icon: MapPin },
               { label: 'HSE Governance & Sign-Off', href: '/governance', icon: ShieldCheck, badge: '5x5' },
               { label: 'Safety Reports & PDF', href: '/reports', icon: FileText },
+              { label: 'Archived Assessments', href: '/archive', icon: ClipboardList },
               { label: 'My Profile & ID Pass', href: '/profile', icon: UserCheck },
               { label: 'System & Security Settings', href: '/settings', icon: Settings },
             ]
@@ -114,6 +115,7 @@ export default function EnterpriseSidebar() {
               { label: 'Route Risk Assessments', href: '/routes', icon: MapPin },
               { label: 'HSE Compliance Sign-Off', href: '/governance', icon: ShieldCheck },
               { label: 'Safety Dossiers & Briefings', href: '/reports', icon: FileText },
+              { label: 'Archived Assessments', href: '/archive', icon: ClipboardList },
               { label: 'My Profile & ID Pass', href: '/profile', icon: UserCheck },
               { label: 'Regional Defaults', href: '/settings', icon: Settings },
             ]
@@ -136,6 +138,7 @@ export default function EnterpriseSidebar() {
             items: [
               { label: 'Route Risk Assessments', href: '/routes', icon: MapPin },
               { label: 'Driver Flashcards & A4 Briefings', href: '/reports', icon: FileText },
+              { label: 'Archived Assessments', href: '/archive', icon: ClipboardList },
               { label: 'My Profile & ID Pass', href: '/profile', icon: UserCheck },
               { label: 'Depot Settings', href: '/settings', icon: Settings },
             ]

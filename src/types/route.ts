@@ -8,10 +8,13 @@ export type StopType =
   | 'popup_stop' 
   | 'roadworks';
 
+export type RouteDirection = 'both' | 'outbound' | 'inbound' | 'circular';
+
 export interface RouteStop {
   id: string;
   name: string;
   stopType: StopType;
+  direction?: RouteDirection;
   lat: number;
   lng: number;
   dwellMinutes: number;
@@ -46,6 +49,7 @@ export interface HazardObservation {
   id: string;
   title: string;
   category: HazardCategory;
+  direction?: RouteDirection;
   coverageType?: HazardCoverageType;
   lat: number;
   lng: number;
@@ -152,16 +156,38 @@ export interface EscapeRoute {
   createdAt: string;
 }
 
+export interface RouteRevisionEntry {
+  id: string;
+  timestamp: string;
+  author: string;
+  summary: string;
+}
+
+export interface DriverAcknowledgement {
+  id: string;
+  driverName: string;
+  driverNumber?: string;
+  acknowledgedAt: string;
+}
+
 export interface RouteAssessment {
   id: string;
   routeNumber: string;
   routeTitle: string;
+  direction?: RouteDirection;
   region: string; // User-defined Operating Region
   depot: string;  // User-defined Garage / Depot
   operatingCompany: string;
   assessorName: string;
   assessmentDate: string;
   reviewDate: string;
+  approvedAt?: string;
+  expiresAt?: string;
+  isArchived?: boolean;
+  archivedAt?: string;
+  archivedReason?: string;
+  revisionHistory?: RouteRevisionEntry[];
+  driverAcknowledgements?: DriverAcknowledgement[];
   status: 'Draft' | 'Submitted' | 'Approved' | 'Requires Review';
   
   // GIS Geometry & Metric Data

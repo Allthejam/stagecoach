@@ -358,6 +358,16 @@ export default function FullA4DossierModal() {
                           <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800 text-[10px] font-bold">
                             {h.category}
                           </span>
+                          {h.direction === 'outbound' && (
+                            <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold">
+                              ➡️ Outbound Only
+                            </span>
+                          )}
+                          {h.direction === 'inbound' && (
+                            <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-bold">
+                              ⬅️ Inbound Only
+                            </span>
+                          )}
                           {h.coverageType === 'stretch' && (
                             <span className="px-2 py-0.5 rounded bg-orange-100 text-orange-800 text-[10px] font-bold">
                               ↔️ Road Stretch
@@ -718,10 +728,49 @@ export default function FullA4DossierModal() {
                 <strong>Manager Review Comments:</strong> {gov.reviewComments}
               </div>
             )}
+            {currentRoute.expiresAt && (
+              <div>
+                <strong>1-Year Approval Expiry:</strong> {currentRoute.expiresAt.split('T')[0]}
+              </div>
+            )}
             <div className="text-[10px] text-slate-500 pt-2">
               Generated under Health & Safety at Work Act 1974 & DVSA Public Transport Compliance Standards.
             </div>
           </div>
+
+          {/* Revision & Audit History */}
+          {currentRoute.revisionHistory && currentRoute.revisionHistory.length > 0 && (
+            <div className="border border-slate-200 rounded-xl p-4 space-y-2 text-xs">
+              <strong className="uppercase text-[10px] text-slate-500 block">
+                Revision & Audit Trail ({currentRoute.revisionHistory.length})
+              </strong>
+              <div className="space-y-1">
+                {currentRoute.revisionHistory.map((rev) => (
+                  <div key={rev.id} className="flex justify-between gap-2 text-[11px] border-b border-slate-100 pb-1">
+                    <span><strong>{rev.author}:</strong> {rev.summary}</span>
+                    <span className="font-mono text-slate-500 shrink-0">{rev.timestamp.split('T')[0]}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Driver Briefing Acknowledgements */}
+          {currentRoute.driverAcknowledgements && currentRoute.driverAcknowledgements.length > 0 && (
+            <div className="border border-slate-200 rounded-xl p-4 space-y-2 text-xs">
+              <strong className="uppercase text-[10px] text-slate-500 block">
+                Driver "Read & Understood" Briefings ({currentRoute.driverAcknowledgements.length})
+              </strong>
+              <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                {currentRoute.driverAcknowledgements.map((ack) => (
+                  <div key={ack.id} className="bg-slate-50 px-2.5 py-1.5 rounded border border-slate-200 flex justify-between">
+                    <span><strong>{ack.driverName}</strong>{ack.driverNumber ? ` (#${ack.driverNumber})` : ''}</span>
+                    <span className="font-mono text-slate-500">{ack.acknowledgedAt.split('T')[0]}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
       </div>
     </div>

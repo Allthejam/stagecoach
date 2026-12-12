@@ -11,6 +11,7 @@ import {
   HazardObservation,
   HazardSeasonality,
   HazardSeverity,
+  RouteDirection,
 } from '@/types/route';
 import {
   X,
@@ -59,6 +60,7 @@ export default function HazardDetailModal() {
   const [locationName, setLocationName] = useState('');
   const [endLocationName, setEndLocationName] = useState('');
   const [coverageType, setCoverageType] = useState<HazardCoverageType>('point');
+  const [direction, setDirection] = useState<RouteDirection>('both');
   const [seasonality, setSeasonality] = useState<HazardSeasonality>('all_year');
   const [winterSeverity, setWinterSeverity] = useState<HazardSeverity>(4);
   const [winterLikelihood, setWinterLikelihood] = useState<HazardLikelihood>(4);
@@ -83,6 +85,7 @@ export default function HazardDetailModal() {
     setLocationName(h.locationName || '');
     setEndLocationName(h.endLocationName || '');
     setCoverageType(h.coverageType || 'point');
+    setDirection(h.direction || 'both');
     setSeasonality(h.seasonality || 'all_year');
     setWinterSeverity(h.winterSeverity || 4);
     setWinterLikelihood(h.winterLikelihood || 4);
@@ -133,6 +136,7 @@ export default function HazardDetailModal() {
       ...hazard,
       title: title.trim(),
       category,
+      direction,
       coverageType,
       locationName: locationName.trim(),
       endLocationName: coverageType === 'stretch' && endLocationName.trim() ? endLocationName.trim() : undefined,
@@ -277,6 +281,19 @@ export default function HazardDetailModal() {
                   <option value="entire_route">🛣️ Entire Route Corridor</option>
                 </select>
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Direction</label>
+              <select
+                value={direction}
+                onChange={(e) => setDirection(e.target.value as RouteDirection)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-slate-50 text-xs sm:text-sm font-bold"
+              >
+                <option value="both">Both Directions</option>
+                <option value="outbound">➡️ Outbound Only</option>
+                <option value="inbound">⬅️ Inbound Only</option>
+              </select>
             </div>
 
             {coverageType === 'stretch' && (
@@ -539,6 +556,14 @@ export default function HazardDetailModal() {
                   <p className="text-xs text-slate-500 font-mono mt-0.5">
                     GPS: {hazard.lat.toFixed(5)}, {hazard.lng.toFixed(5)}
                   </p>
+                  <a
+                    href={`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${hazard.lat},${hazard.lng}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center space-x-1 mt-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition"
+                  >
+                    <span>📷 Open in Google Street View</span>
+                  </a>
                 </div>
               </div>
               {(hazard.speedLimitMph || hazard.weightLimitTonnes) && (

@@ -30,6 +30,7 @@ export default function HazardRegister() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterCategory, setFilterCategory] = useState<string>('ALL');
+  const [filterDirection, setFilterDirection] = useState<string>('ALL');
 
   if (!currentRoute) return null;
 
@@ -41,7 +42,9 @@ export default function HazardRegister() {
       h.locationName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       h.controlMeasures.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = filterCategory === 'ALL' || h.category === filterCategory;
-    return matchesSearch && matchesCategory;
+    const hDir = h.direction || 'both';
+    const matchesDirection = filterDirection === 'ALL' || hDir === filterDirection;
+    return matchesSearch && matchesCategory && matchesDirection;
   });
 
   const categories = Array.from(new Set(hazards.map((h) => h.category)));
@@ -112,6 +115,17 @@ export default function HazardRegister() {
               </option>
             ))}
           </select>
+
+          <select
+            value={filterDirection}
+            onChange={(e) => setFilterDirection(e.target.value)}
+            className="text-xs sm:text-sm px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 font-medium focus:outline-none"
+          >
+            <option value="ALL">All Directions</option>
+            <option value="both">Both Ways</option>
+            <option value="outbound">➡️ Outbound Only</option>
+            <option value="inbound">⬅️ Inbound Only</option>
+          </select>
         </div>
       </div>
 
@@ -145,8 +159,18 @@ export default function HazardRegister() {
                     {h.title}
                   </h4>
 
-                  {(h.coverageType === 'stretch' || h.coverageType === 'entire_route' || (h.seasonality && h.seasonality !== 'all_year')) && (
+                  {(h.coverageType === 'stretch' || h.coverageType === 'entire_route' || (h.direction && h.direction !== 'both') || (h.seasonality && h.seasonality !== 'all_year')) && (
                     <div className="flex flex-wrap gap-1.5 mt-1.5">
+                      {h.direction === 'outbound' && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200">
+                          ➡️ Outbound Only
+                        </span>
+                      )}
+                      {h.direction === 'inbound' && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 border border-indigo-200">
+                          ⬅️ Inbound Only
+                        </span>
+                      )}
                       {h.coverageType === 'stretch' && (
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-orange-100 text-orange-800 border border-orange-200">
                           ↔️ Road Stretch

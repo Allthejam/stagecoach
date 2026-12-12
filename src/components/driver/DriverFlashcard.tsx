@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useRouteContext } from '@/context/RouteContext';
 import { useFleetContext, VEHICLE_TYPE_LABELS } from '@/context/FleetContext';
 import { StopType } from '@/types/route';
@@ -35,10 +35,26 @@ function getStopMeta(stopType: StopType): { icon: string; label: string } {
 }
 
 export default function DriverFlashcard() {
-  const { currentRoute } = useRouteContext();
+  const { currentRoute, addDriverAcknowledgement } = useRouteContext();
   const { buses } = useFleetContext();
+  const [driverName, setDriverName] = useState('');
+  const [driverNumber, setDriverNumber] = useState('');
 
   if (!currentRoute) return null;
+
+  const qrTargetUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/reports?routeId=${encodeURIComponent(currentRoute.id)}`
+      : `/reports?routeId=${encodeURIComponent(currentRoute.id)}`;
+  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(qrTargetUrl)}`;
+
+  const handleAcknowledge = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!driverName.trim()) return;
+    addDriverAcknowledgement(driverName, driverNumber);
+    setDriverName('');
+    setDriverNumber('');
+  };
 
   const stops = currentRoute.stops || [];
   const hazards = currentRoute.hazards || [];
@@ -210,6 +226,16 @@ export default function DriverFlashcard() {
                         <span className="text-[10px] font-black px-1.5 py-0.2 bg-red-500/20 text-red-300 border border-red-500/30 rounded">
                           Risk {hazard.residualScore || hazard.initialScore}
                         </span>
+                        {hazard.direction === 'outbound' && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.2 bg-blue-500/20 text-blue-300 border border-blue-500/30 rounded">
+                            ➡️ Outbound Only
+                          </span>
+                        )}
+                        {hazard.direction === 'inbound' && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.2 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded">
+                            ⬅️ Inbound Only
+                          </span>
+                        )}
                         {hazard.coverageType === 'stretch' && (
                           <span className="text-[10px] font-bold px-1.5 py-0.2 bg-orange-500/20 text-orange-300 border border-orange-500/30 rounded">
                             ↔️ Road Stretch
@@ -340,12 +366,74 @@ export default function DriverFlashcard() {
           </div>
         )}
 
-        {/* Flashcard Footer */}
-        <div className="pt-4 border-t border-slate-800 flex flex-wrap items-center justify-between text-xs text-slate-500">
-          <div>Stagecoach Operational Safety Standard Operating Procedure (SOP-401)</div>
-          <div>Report new roadworks or hazards immediately to Depot Controller.</div>
+        {/* Flashcard Footer & Live QR Code */}
+        <div className="pt-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-400">
+          <div className="space-y-1">
+            <div className="text-slate-300 font-bold">Stagecoach Operational Safety Standard Operating Procedure (SOP-401)</div>
+            <div>Report new roadworks or hazards immediately to Depot Controller.</div>
+            <div>Scan QR code for live mobile route briefing & escape routes.</div>
+          </div>
+          <div className="bg-white p-1.5 rounded-xl border border-slate-700 shrink-0 flex flex-col items-center">
+            <img src={qrImageUrl} alt="Route Flashcard QR" className="w-20 h-20" />
+            <span className="text-[9px] font-black text-slate-900 mt-0.5">LIVE ROUTE QR</span>
+          </div>
         </div>
 
+      </div>
+
+      {/* Driver Read & Understood Sign-Off Panel */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4 no-print">
+        <div>
+          <h3 className="text-sm font-black text-slate-900">Driver Briefing Acknowledgement ("Read & Understood")</h3>
+          <p className="text-xs text-slate-500">
+            Log driver sign-off confirming they have reviewed this Route Risk Assessment & Driver Cab Flashcard.
+          </p>
+        </div>
+
+        <form onSubmit={handleAcknowledge} className="flex flex-wrap items-center gap-2.5">
+          <input
+            type="text"
+            required
+            value={driverName}
+            onChange={(e) => setDriverName(e.target.value)}
+            placeholder="Driver Full Name *"
+            className="flex-1 min-w-[180px] px-3.5 py-2 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-stagecoach-blue"
+          />
+          <input
+            type="text"
+            value={driverNumber}
+            onChange={(e) => setDriverNumber(e.target.value)}
+            placeholder="Employee / Licence # (Optional)"
+            className="w-48 px-3.5 py-2 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-stagecoach-blue"
+          />
+          <button
+            type="submit"
+            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow transition cursor-pointer"
+          >
+            ✅ Confirm Read & Understood
+          </button>
+        </form>
+
+        {(currentRoute.driverAcknowledgements && currentRoute.driverAcknowledgements.length > 0) && (
+          <div className="pt-2 border-t border-slate-100 space-y-1.5">
+            <div className="text-[11px] font-bold uppercase text-slate-500">
+              Signed Driver Briefings ({currentRoute.driverAcknowledgements.length})
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto">
+              {currentRoute.driverAcknowledgements.map((ack) => (
+                <div key={ack.id} className="p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-xl text-xs flex items-center justify-between">
+                  <div>
+                    <strong className="text-slate-900">{ack.driverName}</strong>
+                    {ack.driverNumber && <span className="text-slate-500 ml-1">(#{ack.driverNumber})</span>}
+                  </div>
+                  <span className="text-[10px] font-mono text-emerald-800">
+                    {new Date(ack.acknowledgedAt).toLocaleDateString()}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
     </div>

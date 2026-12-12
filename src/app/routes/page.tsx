@@ -57,7 +57,12 @@ export default function RoutesPage() {
     createNewRoute,
     deleteCurrentRoute,
     showConfirmModal,
-    setIsDossierModalOpen
+    setIsDossierModalOpen,
+    isOnline,
+    pendingSyncCount,
+    isSyncing,
+    syncNow,
+    archiveAndRenewRoute
   } = useRouteContext();
 
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
@@ -214,6 +219,26 @@ export default function RoutesPage() {
           {/* Right Action Tools */}
           <div className="flex items-center space-x-2">
             <button
+              type="button"
+              onClick={syncNow}
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition flex items-center space-x-1.5 cursor-pointer ${
+                !isOnline
+                  ? 'bg-red-950/80 border-red-500/40 text-red-200'
+                  : pendingSyncCount > 0
+                  ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                  : 'bg-emerald-950/60 border-emerald-500/30 text-emerald-300'
+              }`}
+              title="Click to sync pending offline changes to cloud"
+            >
+              <span>{!isOnline ? '📶 Offline' : isSyncing ? '☁️ Syncing...' : '☁️ Synced'}</span>
+              {pendingSyncCount > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 font-black text-[10px]">
+                  {pendingSyncCount}
+                </span>
+              )}
+            </button>
+
+            <button
               onClick={() => setIsDossierModalOpen(true)}
               disabled={!currentRoute}
               className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg font-semibold border border-slate-700 transition disabled:opacity-40 flex items-center space-x-1 cursor-pointer"
@@ -275,6 +300,34 @@ export default function RoutesPage() {
 
       {/* Main Content Workspace */}
       <div className="flex-1 w-full bg-slate-100 flex flex-col">
+        {/* 1-Year Approval Expiry Notification Banner */}
+        {currentRoute?.expiresAt && !currentRoute.isArchived && (() => {
+          const msLeft = new Date(currentRoute.expiresAt).getTime() - Date.now();
+          const daysLeft = Math.ceil(msLeft / 86400000);
+          if (daysLeft > 30) return null;
+          const isExpired = daysLeft <= 0;
+          return (
+            <div className={`px-4 sm:px-6 py-2.5 text-xs font-bold flex flex-wrap items-center justify-between gap-2 border-b ${
+              isExpired ? 'bg-red-600 text-white border-red-700' : 'bg-amber-400 text-slate-950 border-amber-500'
+            }`}>
+              <div className="flex items-center space-x-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>
+                  {isExpired
+                    ? `Route ${currentRoute.routeNumber} 1-Year Approval EXPIRED (${currentRoute.expiresAt.split('T')[0]}). Re-assessment & re-approval required.`
+                    : `Route ${currentRoute.routeNumber} 1-Year Approval expires in ${daysLeft} day(s) (${currentRoute.expiresAt.split('T')[0]}).`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => archiveAndRenewRoute(currentRoute.id)}
+                className="px-3 py-1 rounded-lg bg-slate-950 text-white font-black text-[11px] hover:bg-slate-800 cursor-pointer"
+              >
+                Archive & Start New Year
+              </button>
+            </div>
+          );
+        })()}
         {!currentRoute ? (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-4 max-w-lg mx-auto">
             <div className="w-16 h-16 rounded-2xl bg-amber-500/20 text-amber-500 flex items-center justify-center mx-auto">
