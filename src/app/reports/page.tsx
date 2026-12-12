@@ -1,15 +1,24 @@
 "use client";
 
-import React from 'react';
+import React, { Suspense, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useAuthContext } from '@/context/AuthContext';
 import { useRouteContext } from '@/context/RouteContext';
 import LoginPage from '@/components/auth/LoginPage';
 import DriverFlashcard from '@/components/driver/DriverFlashcard';
 import { FileText, Printer, Download, Bus, ShieldCheck } from 'lucide-react';
 
-export default function ReportsPage() {
+function ReportsContent() {
   const { isAuthenticated, loading } = useAuthContext();
   const { currentRoute, currentRouteId, routes, selectRoute, setIsDossierModalOpen } = useRouteContext();
+  const searchParams = useSearchParams();
+  const routeIdParam = searchParams.get('routeId');
+
+  useEffect(() => {
+    if (routeIdParam && routes.some((r) => r.id === routeIdParam) && currentRouteId !== routeIdParam) {
+      selectRoute(routeIdParam);
+    }
+  }, [routeIdParam, routes, currentRouteId, selectRoute]);
 
   if (loading) {
     return (
@@ -82,5 +91,20 @@ export default function ReportsPage() {
 
       </div>
     </div>
+  );
+}
+
+export default function ReportsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-[80vh] flex flex-col items-center justify-center text-slate-700">
+          <div className="w-10 h-10 border-4 border-stagecoach-amber border-t-transparent rounded-full animate-spin mb-3"></div>
+          <p className="font-bold text-xs">Loading Safety Reports...</p>
+        </div>
+      }
+    >
+      <ReportsContent />
+    </Suspense>
   );
 }

@@ -2,6 +2,7 @@ import { db, isFirebaseConfigured } from './firebase';
 import { 
   collection, 
   doc, 
+  getDoc,
   getDocs, 
   setDoc, 
   deleteDoc 
@@ -231,6 +232,32 @@ export async function getAllRoutes(): Promise<RouteAssessment[]> {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(initialMockRoutes));
   } catch {}
   return initialMockRoutes;
+}
+
+/**
+ * Get a single route by ID (for public QR driver briefings without requiring login)
+ */
+export async function getRouteById(routeId: string): Promise<RouteAssessment | null> {
+  if (!routeId) return null;
+
+  if (typeof window !== 'undefined' && isFirebaseConfigured && db) {
+    try {
+      const snap = await getDoc(doc(db, 'routes', routeId));
+      if (snap.exists()) {
+        return deserializeRouteFromFirestore(snap.data());
+      }
+    } catch (err) {
+      console.warn('Firestore single-route fetch failed, falling back to local storage', err);
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    const localRoutes = readLocalRoutes();
+    const localMatch = localRoutes.find((r) => r.id === routeId);
+    if (localMatch) return localMatch;
+  }
+
+  return initialMockRoutes.find((r) => r.id === routeId) || null;
 }
 
 /**

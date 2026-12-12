@@ -11,7 +11,9 @@ import {
   ShieldCheck, 
   Bus, 
   CheckCircle2,
-  RefreshCw
+  RefreshCw,
+  QrCode,
+  X
 } from 'lucide-react';
 
 function getStopMeta(stopType: StopType): { icon: string; label: string } {
@@ -39,19 +41,29 @@ export default function DriverFlashcard() {
   const { buses } = useFleetContext();
   const [driverName, setDriverName] = useState('');
   const [driverNumber, setDriverNumber] = useState('');
+  const [lastSignedDriver, setLastSignedDriver] = useState<string | null>(null);
+  const [showQrPosterModal, setShowQrPosterModal] = useState(false);
+  const [posterNote, setPosterNote] = useState('');
 
   if (!currentRoute) return null;
 
+  const trimmedNote = posterNote.trim();
   const qrTargetUrl =
     typeof window !== 'undefined'
-      ? `${window.location.origin}/reports?routeId=${encodeURIComponent(currentRoute.id)}`
-      : `/reports?routeId=${encodeURIComponent(currentRoute.id)}`;
-  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(qrTargetUrl)}`;
+      ? `${window.location.origin}/briefing?routeId=${encodeURIComponent(currentRoute.id)}${
+          trimmedNote ? `&note=${encodeURIComponent(trimmedNote)}` : ''
+        }`
+      : `/briefing?routeId=${encodeURIComponent(currentRoute.id)}`;
+  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(qrTargetUrl)}`;
+  const qrPosterImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(qrTargetUrl)}`;
 
   const handleAcknowledge = (e: React.FormEvent) => {
     e.preventDefault();
     if (!driverName.trim()) return;
     addDriverAcknowledgement(driverName, driverNumber);
+    setLastSignedDriver(
+      driverNumber.trim() ? `${driverName.trim()} (#${driverNumber.trim()})` : driverName.trim()
+    );
     setDriverName('');
     setDriverNumber('');
   };
@@ -74,22 +86,33 @@ export default function DriverFlashcard() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-6 pb-24 md:pb-12">
       
       {/* Top Action Bar */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+      <div className={`flex items-center justify-between gap-3 flex-wrap no-print ${showQrPosterModal ? 'hidden' : ''}`}>
         <div>
           <h2 className="text-xl sm:text-2xl font-black text-slate-900">Driver Cab Safety Flashcard</h2>
           <p className="text-xs sm:text-sm text-slate-500">Official Stagecoach Pre-Service Route Briefing Notice</p>
         </div>
-        <button
-          onClick={() => window.print()}
-          className="inline-flex items-center px-4 py-2 bg-stagecoach-navy hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-md transition-colors cursor-pointer"
-        >
-          <Printer className="w-4 h-4 mr-1.5" />
-          <span>Print / Export Cab Notice</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowQrPosterModal(true)}
+            className="inline-flex items-center px-4 py-2 bg-stagecoach-amber hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black shadow-md transition-colors cursor-pointer"
+          >
+            <QrCode className="w-4 h-4 mr-1.5" />
+            <span>Print Office QR Poster</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center px-4 py-2 bg-stagecoach-navy hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-md transition-colors cursor-pointer"
+          >
+            <Printer className="w-4 h-4 mr-1.5" />
+            <span>Print / Export Cab Notice</span>
+          </button>
+        </div>
       </div>
 
       {/* High-Contrast Driver Flashcard Card */}
-      <div className="bg-slate-950 text-white rounded-3xl p-6 sm:p-8 shadow-2xl border-4 border-stagecoach-amber space-y-6 print:border-black print:text-black print:bg-white">
+      <div className={`bg-slate-950 text-white rounded-3xl p-6 sm:p-8 shadow-2xl border-4 border-stagecoach-amber space-y-6 print:border-black print:text-black print:bg-white ${showQrPosterModal ? 'no-print' : ''}`}>
         
         {/* Route Header */}
         <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b-2 border-slate-800">
@@ -414,6 +437,15 @@ export default function DriverFlashcard() {
           </button>
         </form>
 
+        {lastSignedDriver && (
+          <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-3 text-xs text-emerald-900 font-bold flex items-center space-x-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>
+              Recorded sign-off for <strong>{lastSignedDriver}</strong>. Next driver can sign above or scan the QR code.
+            </span>
+          </div>
+        )}
+
         {(currentRoute.driverAcknowledgements && currentRoute.driverAcknowledgements.length > 0) && (
           <div className="pt-2 border-t border-slate-100 space-y-1.5">
             <div className="text-[11px] font-bold uppercase text-slate-500">
@@ -427,7 +459,7 @@ export default function DriverFlashcard() {
                     {ack.driverNumber && <span className="text-slate-500 ml-1">(#{ack.driverNumber})</span>}
                   </div>
                   <span className="text-[10px] font-mono text-emerald-800">
-                    {new Date(ack.acknowledgedAt).toLocaleDateString()}
+                    {new Date(ack.acknowledgedAt).toLocaleString()}
                   </span>
                 </div>
               ))}
@@ -435,6 +467,120 @@ export default function DriverFlashcard() {
           </div>
         )}
       </div>
+
+      {/* Printable Office QR Poster Modal */}
+      {showQrPosterModal && (
+        <div className="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto print:static print:bg-white print:p-0">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-2xl w-full overflow-hidden my-4 print:shadow-none print:border-none print:my-0">
+            {/* Modal Controls (hidden on print) */}
+            <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between gap-3 no-print">
+              <div className="flex items-center space-x-2.5">
+                <QrCode className="w-5 h-5 text-stagecoach-amber" />
+                <div>
+                  <h3 className="text-sm font-black">Printable Office QR Briefing Poster</h3>
+                  <p className="text-[11px] text-slate-400">Drivers scan without logging in to view RRA &amp; sign Read &amp; Understood</p>
+                </div>
+              </div>
+              <div className="flex items-center space-x-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-xl bg-stagecoach-amber hover:bg-amber-400 text-slate-950 text-xs font-black cursor-pointer"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>Print Poster</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowQrPosterModal(false)}
+                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Additional Driver Info Input (hidden on print) */}
+            <div className="p-4 bg-slate-50 border-b border-slate-200 space-y-1.5 no-print">
+              <label className="text-[11px] font-black uppercase text-slate-600 block">
+                Additional Driver Info / Office Briefing Note (Optional — shown on poster &amp; scan page)
+              </label>
+              <textarea
+                rows={2}
+                value={posterNote}
+                onChange={(e) => setPosterNote(e.target.value)}
+                placeholder="e.g. All drivers on Route X99 must scan before departure. Watch for low bridge & temporary roadworks diversion."
+                className="w-full text-xs p-2.5 border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-stagecoach-blue"
+              />
+            </div>
+
+            {/* Printable A4 Poster Content */}
+            <div className="p-6 sm:p-8 space-y-5 text-slate-900 bg-white">
+              <div className="border-b-4 border-stagecoach-amber pb-4 flex items-center justify-between gap-4">
+                <div className="flex items-center space-x-4">
+                  <div className="w-20 h-20 rounded-2xl bg-slate-950 text-stagecoach-amber flex items-center justify-center font-black text-3xl px-2 shrink-0">
+                    {currentRoute.routeNumber}
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-black uppercase tracking-widest text-slate-500 block">
+                      Stagecoach Driver Route Briefing
+                    </span>
+                    <h2 className="text-2xl font-black text-slate-950 leading-tight">
+                      {currentRoute.routeTitle}
+                    </h2>
+                    <p className="text-xs font-bold text-slate-600 mt-1">
+                      Depot: {currentRoute.depot} • {currentRoute.totalDistanceKm} km • Est. {currentRoute.estimatedRunningTimeMin} min
+                    </p>
+                  </div>
+                </div>
+                <div className="text-right shrink-0 border border-slate-300 rounded-xl px-3 py-2 bg-slate-50">
+                  <div className="text-[10px] font-bold uppercase text-slate-500">RRA Status</div>
+                  <div className="text-sm font-black text-slate-900">{statusText}</div>
+                  <div className="text-[10px] text-slate-600">Review: {currentRoute.reviewDate}</div>
+                </div>
+              </div>
+
+              {trimmedNote && (
+                <div className="bg-amber-50 border-2 border-amber-400 rounded-2xl p-4">
+                  <div className="text-[11px] font-black uppercase tracking-wider text-amber-900 mb-1">
+                    Important Driver Notice
+                  </div>
+                  <p className="text-sm font-bold text-slate-900">{trimmedNote}</p>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center bg-slate-50 border border-slate-200 rounded-2xl p-5">
+                <div className="flex flex-col items-center justify-center bg-white p-3 rounded-2xl border-2 border-slate-900 mx-auto">
+                  <img src={qrPosterImageUrl} alt="Scan for Driver RRA Briefing" className="w-52 h-52" />
+                  <span className="text-[11px] font-black text-slate-900 mt-1.5 tracking-wide">
+                    SCAN FOR ROUTE {currentRoute.routeNumber} RRA
+                  </span>
+                </div>
+
+                <div className="space-y-3 text-xs sm:text-sm">
+                  <h3 className="text-base font-black text-slate-950">How to Acknowledge This Route:</h3>
+                  <ol className="space-y-2 list-decimal list-inside font-semibold text-slate-800">
+                    <li>Open your phone camera and scan this QR code.</li>
+                    <li>No login or password is required — it opens Route {currentRoute.routeNumber} directly.</li>
+                    <li>Read the hazards, vehicle clearance &amp; escape routes.</li>
+                    <li>Enter your <strong>Full Name</strong> and <strong>Employee Number</strong> to sign &quot;Read &amp; Understood&quot;.</li>
+                  </ol>
+                  <div className="pt-2 border-t border-slate-200 text-xs text-slate-600 space-y-1">
+                    <div>
+                      <strong>Logged Hazards:</strong> {hazards.length} • <strong>Stops:</strong> {stops.length} • <strong>Escape Routes:</strong> {(currentRoute.escapeRoutes || []).length}
+                    </div>
+                    {vr?.notes && (
+                      <div>
+                        <strong>Depot Directive:</strong> {vr.notes}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );
