@@ -149,6 +149,7 @@ export default function FleetCompatibility() {
   const [maxWidthM, setMaxWidthM] = useState<number>(2.55);
   const [maxLengthM, setMaxLengthM] = useState<number>(15.0);
   const [minTurningM, setMinTurningM] = useState<number>(12.5);
+  const [unlimitedClearance, setUnlimitedClearance] = useState<boolean>(false);
   const [fleetSearch, setFleetSearch] = useState('');
   const [depotOnlyFilter, setDepotOnlyFilter] = useState(true);
   const [selectedClassLengths, setSelectedClassLengths] = useState<Record<string, number>>({
@@ -184,6 +185,7 @@ export default function FleetCompatibility() {
     setMaxWidthM(vr.maxVehicleWidthM ?? 2.55);
     setMaxLengthM(vr.maxVehicleLengthM ?? 15.0);
     setMinTurningM(vr.minTurningRadiusM ?? 12.5);
+    setUnlimitedClearance(Boolean(vr.unlimitedClearance));
   }, [currentRoute?.id]);
 
   const filteredBuses = useMemo(() => {
@@ -223,6 +225,7 @@ export default function FleetCompatibility() {
         maxVehicleWidthM: Number(maxWidthM) || 2.55,
         maxVehicleLengthM: Number(maxLengthM) || 15.0,
         minTurningRadiusM: Number(minTurningM) || 12.5,
+        unlimitedClearance,
         recommendedVehicleIds: recommendedIds,
         recommendedVehicleTypes: recommendedTypes,
         recommendedReason: recommendedReason.trim(),
@@ -275,27 +278,34 @@ export default function FleetCompatibility() {
     persistRestrictions({ recommendedVehicleTypes: nextRec, backupVehicleTypes: nextBak });
   };
 
-  const applyClearancePreset = (preset: 'narrow' | 'standard' | 'full') => {
-    if (preset === 'narrow') {
+  const applyClearancePreset = (preset: 'any' | 'narrow' | 'standard' | 'full') => {
+    if (preset === 'any') {
+      setUnlimitedClearance(true);
+      persistRestrictions({ unlimitedClearance: true });
+      showToast('Applied ANY Vehicle — No road dimensional clearance limits');
+    } else if (preset === 'narrow') {
+      setUnlimitedClearance(false);
       setMaxHeightM(3.2);
       setMaxWidthM(2.35);
       setMaxLengthM(9.5);
       setMinTurningM(9.5);
-      persistRestrictions({ maxVehicleHeightM: 3.2, maxVehicleWidthM: 2.35, maxVehicleLengthM: 9.5, minTurningRadiusM: 9.5 });
+      persistRestrictions({ unlimitedClearance: false, maxVehicleHeightM: 3.2, maxVehicleWidthM: 2.35, maxVehicleLengthM: 9.5, minTurningRadiusM: 9.5 });
       showToast('Applied Narrow Rural Road limits (Max W: 2.35m, L: 9.5m)');
     } else if (preset === 'standard') {
+      setUnlimitedClearance(false);
       setMaxHeightM(3.5);
       setMaxWidthM(2.5);
       setMaxLengthM(12.0);
       setMinTurningM(11.5);
-      persistRestrictions({ maxVehicleHeightM: 3.5, maxVehicleWidthM: 2.5, maxVehicleLengthM: 12.0, minTurningRadiusM: 11.5 });
+      persistRestrictions({ unlimitedClearance: false, maxVehicleHeightM: 3.5, maxVehicleWidthM: 2.5, maxVehicleLengthM: 12.0, minTurningRadiusM: 11.5 });
       showToast('Applied Standard Single-Deck limits (Max W: 2.50m, L: 12.0m)');
     } else {
+      setUnlimitedClearance(false);
       setMaxHeightM(4.4);
       setMaxWidthM(2.55);
       setMaxLengthM(15.0);
       setMinTurningM(12.5);
-      persistRestrictions({ maxVehicleHeightM: 4.4, maxVehicleWidthM: 2.55, maxVehicleLengthM: 15.0, minTurningRadiusM: 12.5 });
+      persistRestrictions({ unlimitedClearance: false, maxVehicleHeightM: 4.4, maxVehicleWidthM: 2.55, maxVehicleLengthM: 15.0, minTurningRadiusM: 12.5 });
       showToast('Applied Full Fleet limits (Max H: 4.4m, W: 2.55m, L: 15.0m)');
     }
   };
@@ -335,7 +345,7 @@ export default function FleetCompatibility() {
     const issues: string[] = [];
     if (!compatibility.doubleDeckerSafe && vehicleType === 'double_decker') {
       issues.push('Double-Decker Prohibited by Hazard');
-    } else if (maxHeightM && heightM > maxHeightM) {
+    } else if (!unlimitedClearance && maxHeightM && heightM > maxHeightM) {
       issues.push(`Height (${heightM}m > ${maxHeightM}m)`);
     }
     if (
@@ -343,10 +353,10 @@ export default function FleetCompatibility() {
       (vehicleType === 'coach_tri_axle' || vehicleType === 'coach' || lengthM >= 13.5)
     ) {
       issues.push('Long Coach Prohibited by Hazard');
-    } else if (maxLengthM && lengthM > maxLengthM) {
+    } else if (!unlimitedClearance && maxLengthM && lengthM > maxLengthM) {
       issues.push(`Length (${lengthM}m > ${maxLengthM}m)`);
     }
-    if (maxWidthM && widthM > maxWidthM) {
+    if (!unlimitedClearance && maxWidthM && widthM > maxWidthM) {
       issues.push(`Width (${widthM}m > ${maxWidthM}m)`);
     }
     if (compatibility.minBridgeWeightTonnes !== null && weightTonnes > compatibility.minBridgeWeightTonnes) {
@@ -419,6 +429,17 @@ export default function FleetCompatibility() {
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
+              onClick={() => applyClearancePreset('any')}
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-black border cursor-pointer transition ${
+                unlimitedClearance
+                  ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow'
+                  : 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border-emerald-500/40'
+              }`}
+            >
+              ANY (No Limits)
+            </button>
+            <button
+              type="button"
               onClick={() => applyClearancePreset('narrow')}
               className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[11px] font-bold cursor-pointer"
             >
@@ -434,13 +455,40 @@ export default function FleetCompatibility() {
             <button
               type="button"
               onClick={() => applyClearancePreset('full')}
-              className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-[11px] font-bold cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg bg-slate-700/60 hover:bg-slate-700 text-slate-200 border border-slate-600 text-[11px] font-bold cursor-pointer"
             >
               Full Fleet
             </button>
           </div>
         </div>
 
+        {unlimitedClearance ? (
+          <div className="bg-emerald-950/50 border border-emerald-500/40 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center space-x-3">
+              <span className="px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 text-sm font-black tracking-wide">
+                ANY
+              </span>
+              <div>
+                <p className="text-sm font-black text-emerald-200">
+                  Unrestricted Road Clearance — Suitable for Any Bus or Coach
+                </p>
+                <p className="text-xs text-emerald-300/80">
+                  No height, width, length, or turning-radius road limits applied (trunk road / unrestricted corridor).
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setUnlimitedClearance(false);
+                persistRestrictions({ unlimitedClearance: false });
+              }}
+              className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-bold cursor-pointer"
+            >
+              Set Custom Limits
+            </button>
+          </div>
+        ) : (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="bg-slate-950 border border-slate-800 rounded-xl p-3">
             <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Max Height (m)</label>
@@ -491,6 +539,7 @@ export default function FleetCompatibility() {
             />
           </div>
         </div>
+        )}
       </div>
 
       {/* 2. Unified Fleet & Vehicle Selection */}
@@ -646,17 +695,17 @@ export default function FleetCompatibility() {
 
                         <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
                           <span className={`px-1.5 py-0.5 rounded border ${
-                            bus.heightM > maxHeightM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
+                            !unlimitedClearance && bus.heightM > maxHeightM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
                           }`}>
                             H: {bus.heightM}m
                           </span>
                           <span className={`px-1.5 py-0.5 rounded border ${
-                            bus.widthM > maxWidthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
+                            !unlimitedClearance && bus.widthM > maxWidthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
                           }`}>
                             W: {bus.widthM}m
                           </span>
                           <span className={`px-1.5 py-0.5 rounded border ${
-                            bus.lengthM > maxLengthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
+                            !unlimitedClearance && bus.lengthM > maxLengthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
                           }`}>
                             L: {bus.lengthM}m
                           </span>
@@ -778,12 +827,12 @@ export default function FleetCompatibility() {
                         H: {vc.heightM}m
                       </span>
                       <span className={`px-1.5 py-0.5 rounded border ${
-                        vc.widthM > maxWidthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
+                        !unlimitedClearance && vc.widthM > maxWidthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
                       }`}>
                         W: {vc.widthM}m
                       </span>
                       <span className={`px-1.5 py-0.5 rounded border ${
-                        activeLengthM > maxLengthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
+                        !unlimitedClearance && activeLengthM > maxLengthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
                       }`}>
                         L: {activeLengthM}m
                       </span>
@@ -800,7 +849,7 @@ export default function FleetCompatibility() {
                       <span className="text-[9px] font-bold text-slate-400 uppercase mr-0.5">Lengths:</span>
                       {vc.standardLengths.map((len) => {
                         const isSelectedLen = activeLengthM === len;
-                        const exceedsLen = len > maxLengthM;
+                        const exceedsLen = !unlimitedClearance && len > maxLengthM;
                         return (
                           <button
                             key={len}

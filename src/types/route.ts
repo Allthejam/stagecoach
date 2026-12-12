@@ -82,6 +82,7 @@ export interface VehicleRestrictions {
   maxVehicleHeightM: number;
   maxVehicleWidthM?: number;
   maxVehicleLengthM?: number;
+  unlimitedClearance?: boolean;
   doubleDeckerAllowed: boolean;
   coachAllowed: boolean;
   evAllowed: boolean;

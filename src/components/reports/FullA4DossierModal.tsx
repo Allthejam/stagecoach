@@ -225,19 +225,27 @@ export default function FullA4DossierModal() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
                 <span className="text-slate-400 block text-[10px]">Max Height</span>
-                <strong className="text-base font-black text-white">{vr.maxVehicleHeightM ?? 4.4} m</strong>
+                <strong className="text-base font-black text-white">
+                  {vr.unlimitedClearance ? 'ANY' : `${vr.maxVehicleHeightM ?? 4.4} m`}
+                </strong>
               </div>
               <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
                 <span className="text-slate-400 block text-[10px]">Max Width</span>
-                <strong className="text-base font-black text-amber-300">{vr.maxVehicleWidthM ?? 2.55} m</strong>
+                <strong className="text-base font-black text-amber-300">
+                  {vr.unlimitedClearance ? 'ANY' : `${vr.maxVehicleWidthM ?? 2.55} m`}
+                </strong>
               </div>
               <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
                 <span className="text-slate-400 block text-[10px]">Max Length</span>
-                <strong className="text-base font-black text-sky-300">{vr.maxVehicleLengthM ?? 15.0} m</strong>
+                <strong className="text-base font-black text-sky-300">
+                  {vr.unlimitedClearance ? 'ANY' : `${vr.maxVehicleLengthM ?? 15.0} m`}
+                </strong>
               </div>
               <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
                 <span className="text-slate-400 block text-[10px]">Min Turning Radius</span>
-                <strong className="text-base font-black text-white">{vr.minTurningRadiusM ?? 12.5} m</strong>
+                <strong className="text-base font-black text-white">
+                  {vr.unlimitedClearance ? 'ANY' : `${vr.minTurningRadiusM ?? 12.5} m`}
+                </strong>
               </div>
             </div>
           </div>
@@ -464,19 +472,27 @@ export default function FullA4DossierModal() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs bg-slate-900 text-white p-3.5 rounded-xl">
             <div>
               <span className="text-[10px] text-slate-400 block uppercase">Max Height</span>
-              <strong className="font-black text-white">{vr.maxVehicleHeightM ?? 4.4} m</strong>
+              <strong className="font-black text-white">
+                {vr.unlimitedClearance ? 'ANY' : `${vr.maxVehicleHeightM ?? 4.4} m`}
+              </strong>
             </div>
             <div>
               <span className="text-[10px] text-slate-400 block uppercase">Max Width</span>
-              <strong className="font-black text-amber-300">{vr.maxVehicleWidthM ?? 2.55} m</strong>
+              <strong className="font-black text-amber-300">
+                {vr.unlimitedClearance ? 'ANY' : `${vr.maxVehicleWidthM ?? 2.55} m`}
+              </strong>
             </div>
             <div>
               <span className="text-[10px] text-slate-400 block uppercase">Max Length</span>
-              <strong className="font-black text-sky-300">{vr.maxVehicleLengthM ?? 15.0} m</strong>
+              <strong className="font-black text-sky-300">
+                {vr.unlimitedClearance ? 'ANY' : `${vr.maxVehicleLengthM ?? 15.0} m`}
+              </strong>
             </div>
             <div>
               <span className="text-[10px] text-slate-400 block uppercase">Min Turning Radius</span>
-              <strong className="font-black text-white">{vr.minTurningRadiusM ?? 12.5} m</strong>
+              <strong className="font-black text-white">
+                {vr.unlimitedClearance ? 'ANY' : `${vr.minTurningRadiusM ?? 12.5} m`}
+              </strong>
             </div>
           </div>
 
