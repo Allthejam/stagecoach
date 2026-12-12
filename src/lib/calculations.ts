@@ -175,17 +175,33 @@ export function evaluateFleetCompatibility(
   doubleDeckerSafe: boolean;
   coachSafe: boolean;
   evSafe: boolean;
+  minBridgeWeightTonnes: number | null;
   warnings: string[];
 } {
   const warnings: string[] = [];
   let doubleDeckerSafe = restrictions.doubleDeckerAllowed;
   let coachSafe = restrictions.coachAllowed;
   let evSafe = restrictions.evAllowed;
+  let minBridgeWeightTonnes: number | null = null;
 
   hazards.forEach((hazard) => {
     if (hazard.category === 'Low Bridge') {
       doubleDeckerSafe = false;
       warnings.push(`Low Bridge at ${hazard.locationName} prohibits Double Deck vehicles.`);
+    }
+    if (hazard.vehicleRestrictions?.some((r) => r.toLowerCase().includes('double deck'))) {
+      doubleDeckerSafe = false;
+      warnings.push(`Hazard "${hazard.title}" at ${hazard.locationName} prohibits Double Deck vehicles.`);
+    }
+    if (hazard.vehicleRestrictions?.some((r) => r.toLowerCase().includes('coach'))) {
+      coachSafe = false;
+      warnings.push(`Hazard "${hazard.title}" at ${hazard.locationName} prohibits Long Coaches (15m / Tri-Axle).`);
+    }
+    if (hazard.weightLimitTonnes && hazard.weightLimitTonnes > 0) {
+      minBridgeWeightTonnes =
+        minBridgeWeightTonnes === null
+          ? hazard.weightLimitTonnes
+          : Math.min(minBridgeWeightTonnes, hazard.weightLimitTonnes);
     }
     if (hazard.category === 'Narrow Bridge' && (hazard.severity >= 3 || hazard.residualScore >= 9)) {
       warnings.push(`Narrow Bridge at ${hazard.locationName} — check vehicle width clearance (prefer <= 2.35m narrow/midi).`);
@@ -202,7 +218,7 @@ export function evaluateFleetCompatibility(
     }
     if (hazard.category === 'Tight Turning Radius' && hazard.residualScore >= 12) {
       coachSafe = false;
-      warnings.push(`Tight turning radius at ${hazard.locationName} restricts long 15m coaches.`);
+      warnings.push(`Tight turning radius at ${hazard.locationName} restricts long 15m / Tri-Axle coaches.`);
     }
     if (hazard.category === 'Steep Gradient / Poor Camber' && hazard.residualScore >= 15) {
       warnings.push(`Severe gradient at ${hazard.locationName} requires EV regeneration / battery thermal review.`);
@@ -213,6 +229,7 @@ export function evaluateFleetCompatibility(
     doubleDeckerSafe,
     coachSafe,
     evSafe,
+    minBridgeWeightTonnes,
     warnings,
   };
 }

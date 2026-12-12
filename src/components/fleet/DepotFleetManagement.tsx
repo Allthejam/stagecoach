@@ -48,6 +48,7 @@ export default function DepotFleetManagement() {
   const [formHeightM, setFormHeightM] = useState(4.40);
   const [formWidthM, setFormWidthM] = useState(2.55);
   const [formLengthM, setFormLengthM] = useState(11.5);
+  const [formWeightTonnes, setFormWeightTonnes] = useState(18.0);
   const [formTurningRadiusM, setFormTurningRadiusM] = useState(12.5);
   const [formSeatingCapacity, setFormSeatingCapacity] = useState(78);
   const [formIsEv, setFormIsEv] = useState(false);
@@ -70,6 +71,7 @@ export default function DepotFleetManagement() {
     setFormHeightM(4.40);
     setFormWidthM(2.55);
     setFormLengthM(11.5);
+    setFormWeightTonnes(18.0);
     setFormTurningRadiusM(12.5);
     setFormSeatingCapacity(78);
     setFormIsEv(false);
@@ -93,6 +95,7 @@ export default function DepotFleetManagement() {
     setFormHeightM(bus.heightM);
     setFormWidthM(bus.widthM);
     setFormLengthM(bus.lengthM);
+    setFormWeightTonnes(bus.weightTonnes ?? 18.0);
     setFormTurningRadiusM(bus.turningRadiusM);
     setFormSeatingCapacity(bus.seatingCapacity);
     setFormIsEv(bus.isEv);
@@ -125,6 +128,7 @@ export default function DepotFleetManagement() {
       heightM: Number(formHeightM),
       widthM: Number(formWidthM),
       lengthM: Number(formLengthM),
+      weightTonnes: Number(formWeightTonnes) || 18.0,
       turningRadiusM: Number(formTurningRadiusM),
       seatingCapacity: Number(formSeatingCapacity),
       isEv: formIsEv,
@@ -633,7 +637,19 @@ export default function DepotFleetManagement() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 pt-1">
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Gross Weight (t)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="3"
+                      max="40"
+                      value={formWeightTonnes}
+                      onChange={(e) => setFormWeightTonnes(Number(e.target.value))}
+                      className="w-full text-xs px-2 py-1.5 border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
                   <div>
                     <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Seating Capacity</label>
                     <input

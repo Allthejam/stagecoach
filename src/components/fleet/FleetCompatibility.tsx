@@ -27,9 +27,22 @@ interface VehicleClassSpec {
   heightM: number;
   widthM: number;
   lengthM: number;
+  weightTonnes: number;
   standardLengths: number[];
+  standardWeights: number[];
   turningRadiusM: number;
 }
+
+const DEFAULT_WEIGHT_BY_TYPE: Record<string, number> = {
+  midi_bus: 11.5,
+  single_decker: 16.5,
+  double_decker: 18.0,
+  electric_ev: 19.5,
+  coach: 18.0,
+  coach_single_axle: 18.0,
+  coach_tri_axle: 24.5,
+  articulated: 28.0,
+};
 
 const VEHICLE_CLASSES: VehicleClassSpec[] = [
   {
@@ -39,7 +52,9 @@ const VEHICLE_CLASSES: VehicleClassSpec[] = [
     heightM: 2.9,
     widthM: 2.33,
     lengthM: 8.9,
+    weightTonnes: 11.5,
     standardLengths: [7.9, 8.9, 9.7],
+    standardWeights: [9.5, 11.5, 13.0],
     turningRadiusM: 9.2,
   },
   {
@@ -49,7 +64,9 @@ const VEHICLE_CLASSES: VehicleClassSpec[] = [
     heightM: 3.0,
     widthM: 2.47,
     lengthM: 10.8,
+    weightTonnes: 16.5,
     standardLengths: [10.8, 11.3, 12.1, 12.9],
+    standardWeights: [15.0, 16.5, 18.0],
     turningRadiusM: 11.2,
   },
   {
@@ -59,7 +76,9 @@ const VEHICLE_CLASSES: VehicleClassSpec[] = [
     heightM: 4.3,
     widthM: 2.55,
     lengthM: 10.9,
+    weightTonnes: 18.0,
     standardLengths: [10.3, 10.9, 11.5],
+    standardWeights: [18.0, 19.5],
     turningRadiusM: 10.8,
   },
   {
@@ -69,7 +88,9 @@ const VEHICLE_CLASSES: VehicleClassSpec[] = [
     heightM: 3.2,
     widthM: 2.5,
     lengthM: 11.6,
+    weightTonnes: 19.5,
     standardLengths: [10.9, 11.6, 12.1],
+    standardWeights: [18.5, 19.5],
     turningRadiusM: 11.0,
   },
   {
@@ -79,7 +100,9 @@ const VEHICLE_CLASSES: VehicleClassSpec[] = [
     heightM: 3.5,
     widthM: 2.55,
     lengthM: 12.0,
+    weightTonnes: 18.0,
     standardLengths: [10.0, 12.0, 12.8, 13.2],
+    standardWeights: [14.5, 18.0, 19.0],
     turningRadiusM: 11.4,
   },
   {
@@ -89,7 +112,9 @@ const VEHICLE_CLASSES: VehicleClassSpec[] = [
     heightM: 3.7,
     widthM: 2.55,
     lengthM: 15.0,
+    weightTonnes: 24.5,
     standardLengths: [13.8, 14.5, 15.0],
+    standardWeights: [24.0, 24.5, 26.0],
     turningRadiusM: 12.8,
   },
   {
@@ -99,7 +124,9 @@ const VEHICLE_CLASSES: VehicleClassSpec[] = [
     heightM: 3.2,
     widthM: 2.55,
     lengthM: 18.0,
+    weightTonnes: 28.0,
     standardLengths: [18.0],
+    standardWeights: [28.0],
     turningRadiusM: 12.8,
   },
 ];
@@ -132,6 +159,15 @@ export default function FleetCompatibility() {
     coach_single_axle: 12.0,
     coach_tri_axle: 15.0,
     articulated: 18.0,
+  });
+  const [selectedClassWeights, setSelectedClassWeights] = useState<Record<string, number>>({
+    midi_bus: 11.5,
+    single_decker: 16.5,
+    double_decker: 18.0,
+    electric_ev: 19.5,
+    coach_single_axle: 18.0,
+    coach_tri_axle: 24.5,
+    articulated: 28.0,
   });
 
   useEffect(() => {
@@ -268,13 +304,13 @@ export default function FleetCompatibility() {
     const depotName = currentRoute.depot || 'Aviemore Depot';
     const regionName = currentRoute.region || 'Highlands';
     const starterFleet: Omit<BusVehicle, 'id' | 'updatedAt'>[] = [
-      { fleetNumber: '47801', registration: 'SN68 AVO', region: regionName, depot: depotName, vehicleType: 'midi_bus', makeModel: 'Optare Solo SR (Narrow)', heightM: 2.9, widthM: 2.33, lengthM: 8.9, turningRadiusM: 9.2, seatingCapacity: 28, isEv: false, status: 'in_service' },
-      { fleetNumber: '37412', registration: 'YX69 AVB', region: regionName, depot: depotName, vehicleType: 'single_decker', makeModel: 'ADL Enviro200 MMC (10.8m)', heightM: 3.0, widthM: 2.47, lengthM: 10.8, turningRadiusM: 10.5, seatingCapacity: 39, isEv: false, status: 'in_service' },
-      { fleetNumber: '26305', registration: 'SN21 AVC', region: regionName, depot: depotName, vehicleType: 'single_decker', makeModel: 'ADL Enviro200 MMC (11.3m)', heightM: 3.0, widthM: 2.47, lengthM: 11.3, turningRadiusM: 11.0, seatingCapacity: 41, isEv: false, status: 'in_service' },
-      { fleetNumber: '21310', registration: 'SF71 AVD', region: regionName, depot: depotName, vehicleType: 'single_decker', makeModel: 'Volvo B8RLE / MCV Evora (12.1m)', heightM: 3.1, widthM: 2.52, lengthM: 12.1, turningRadiusM: 11.6, seatingCapacity: 46, isEv: false, status: 'in_service' },
-      { fleetNumber: '11204', registration: 'SN70 AVE', region: regionName, depot: depotName, vehicleType: 'double_decker', makeModel: 'ADL Enviro400 MMC', heightM: 4.3, widthM: 2.55, lengthM: 10.9, turningRadiusM: 10.8, seatingCapacity: 76, isEv: false, status: 'in_service' },
-      { fleetNumber: '53602', registration: 'SV22 AVF', region: regionName, depot: depotName, vehicleType: 'coach_single_axle', makeModel: 'Plaxton Leopard (2-Axle Coach)', heightM: 3.5, widthM: 2.55, lengthM: 12.0, turningRadiusM: 11.4, seatingCapacity: 53, isEv: false, status: 'in_service' },
-      { fleetNumber: '54801', registration: 'SV23 AVG', region: regionName, depot: depotName, vehicleType: 'coach_tri_axle', makeModel: 'Plaxton Elite i (Tri-Axle Coach)', heightM: 3.7, widthM: 2.55, lengthM: 15.0, turningRadiusM: 12.8, seatingCapacity: 65, isEv: false, status: 'in_service' },
+      { fleetNumber: '47801', registration: 'SN68 AVO', region: regionName, depot: depotName, vehicleType: 'midi_bus', makeModel: 'Optare Solo SR (Narrow)', heightM: 2.9, widthM: 2.33, lengthM: 8.9, weightTonnes: 11.5, turningRadiusM: 9.2, seatingCapacity: 28, isEv: false, status: 'in_service' },
+      { fleetNumber: '37412', registration: 'YX69 AVB', region: regionName, depot: depotName, vehicleType: 'single_decker', makeModel: 'ADL Enviro200 MMC (10.8m)', heightM: 3.0, widthM: 2.47, lengthM: 10.8, weightTonnes: 15.0, turningRadiusM: 10.5, seatingCapacity: 39, isEv: false, status: 'in_service' },
+      { fleetNumber: '26305', registration: 'SN21 AVC', region: regionName, depot: depotName, vehicleType: 'single_decker', makeModel: 'ADL Enviro200 MMC (11.3m)', heightM: 3.0, widthM: 2.47, lengthM: 11.3, weightTonnes: 16.5, turningRadiusM: 11.0, seatingCapacity: 41, isEv: false, status: 'in_service' },
+      { fleetNumber: '21310', registration: 'SF71 AVD', region: regionName, depot: depotName, vehicleType: 'single_decker', makeModel: 'Volvo B8RLE / MCV Evora (12.1m)', heightM: 3.1, widthM: 2.52, lengthM: 12.1, weightTonnes: 18.0, turningRadiusM: 11.6, seatingCapacity: 46, isEv: false, status: 'in_service' },
+      { fleetNumber: '11204', registration: 'SN70 AVE', region: regionName, depot: depotName, vehicleType: 'double_decker', makeModel: 'ADL Enviro400 MMC', heightM: 4.3, widthM: 2.55, lengthM: 10.9, weightTonnes: 18.0, turningRadiusM: 10.8, seatingCapacity: 76, isEv: false, status: 'in_service' },
+      { fleetNumber: '53602', registration: 'SV22 AVF', region: regionName, depot: depotName, vehicleType: 'coach_single_axle', makeModel: 'Plaxton Leopard (2-Axle Coach)', heightM: 3.5, widthM: 2.55, lengthM: 12.0, weightTonnes: 18.0, turningRadiusM: 11.4, seatingCapacity: 53, isEv: false, status: 'in_service' },
+      { fleetNumber: '54801', registration: 'SV23 AVG', region: regionName, depot: depotName, vehicleType: 'coach_tri_axle', makeModel: 'Plaxton Elite i (Tri-Axle Coach)', heightM: 3.7, widthM: 2.55, lengthM: 15.0, weightTonnes: 24.5, turningRadiusM: 12.8, seatingCapacity: 65, isEv: false, status: 'in_service' },
     ];
     for (const b of starterFleet) {
       await addBus(b);
@@ -289,18 +325,34 @@ export default function FleetCompatibility() {
     );
   };
 
-  const getDimensionRisks = (heightM: number, widthM: number, lengthM: number, isDoubleDecker?: boolean) => {
-    const risks: string[] = [];
-    if ((!compatibility.doubleDeckerSafe && isDoubleDecker) || (maxHeightM && heightM > maxHeightM)) {
-      risks.push(`Height (${heightM}m > ${maxHeightM}m)`);
+  const getVehicleComplianceIssues = (
+    heightM: number,
+    widthM: number,
+    lengthM: number,
+    weightTonnes: number,
+    vehicleType: string
+  ): string[] => {
+    const issues: string[] = [];
+    if (!compatibility.doubleDeckerSafe && vehicleType === 'double_decker') {
+      issues.push('Double-Decker Prohibited by Hazard');
+    } else if (maxHeightM && heightM > maxHeightM) {
+      issues.push(`Height (${heightM}m > ${maxHeightM}m)`);
+    }
+    if (
+      !compatibility.coachSafe &&
+      (vehicleType === 'coach_tri_axle' || vehicleType === 'coach' || lengthM >= 13.5)
+    ) {
+      issues.push('Long Coach Prohibited by Hazard');
+    } else if (maxLengthM && lengthM > maxLengthM) {
+      issues.push(`Length (${lengthM}m > ${maxLengthM}m)`);
     }
     if (maxWidthM && widthM > maxWidthM) {
-      risks.push(`Width (${widthM}m > ${maxWidthM}m)`);
+      issues.push(`Width (${widthM}m > ${maxWidthM}m)`);
     }
-    if (maxLengthM && lengthM > maxLengthM) {
-      risks.push(`Length (${lengthM}m > ${maxLengthM}m)`);
+    if (compatibility.minBridgeWeightTonnes !== null && weightTonnes > compatibility.minBridgeWeightTonnes) {
+      issues.push(`Weight (${weightTonnes}t > ${compatibility.minBridgeWeightTonnes}t bridge limit)`);
     }
-    return risks;
+    return issues;
   };
 
   const totalRecommended = recommendedIds.length + recommendedTypes.length;
@@ -467,7 +519,7 @@ export default function FleetCompatibility() {
               }`}
             >
               <Sparkles className="w-4 h-4" />
-              <span>General Vehicle Classes</span>
+              <span>Vehicle Classes (Lengths &amp; Weights)</span>
             </button>
           </div>
 
@@ -542,18 +594,23 @@ export default function FleetCompatibility() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {filteredBuses.map((bus) => {
                   const tier = getBusTier(bus.id);
-                  const dimRisks = getDimensionRisks(
+                  const busWeight = bus.weightTonnes ?? DEFAULT_WEIGHT_BY_TYPE[bus.vehicleType] ?? 18.0;
+                  const issues = getVehicleComplianceIssues(
                     bus.heightM,
                     bus.widthM,
                     bus.lengthM,
-                    bus.vehicleType === 'double_decker'
+                    busWeight,
+                    bus.vehicleType
                   );
+                  const isBlocked = issues.length > 0 || Boolean(bus.notRecommendedForRoutes) || bus.status === 'maintenance' || bus.status === 'retired';
                   const typeMeta = VEHICLE_TYPE_LABELS[bus.vehicleType];
                   return (
                     <div
                       key={bus.id}
                       className={`p-3.5 rounded-xl border-2 transition-all flex flex-col justify-between gap-2.5 ${
-                        tier === 'recommended'
+                        isBlocked
+                          ? 'border-red-300 bg-red-50/40'
+                          : tier === 'recommended'
                           ? 'border-emerald-500 bg-emerald-50/40'
                           : tier === 'backup'
                           ? 'border-amber-500 bg-amber-50/40'
@@ -577,12 +634,12 @@ export default function FleetCompatibility() {
                             </div>
                           </div>
 
-                          {dimRisks.length > 0 && (
+                          {issues.length > 0 && (
                             <span
-                              className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-100 text-red-700 border border-red-200 shrink-0"
-                              title={dimRisks.join(', ')}
+                              className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-600 text-white shrink-0"
+                              title={issues.join(' | ')}
                             >
-                              Exceeds Limit
+                              Prohibited
                             </span>
                           )}
                         </div>
@@ -603,13 +660,22 @@ export default function FleetCompatibility() {
                           }`}>
                             L: {bus.lengthM}m
                           </span>
+                          <span className={`px-1.5 py-0.5 rounded border ${
+                            compatibility.minBridgeWeightTonnes !== null && busWeight > compatibility.minBridgeWeightTonnes
+                              ? 'bg-red-50 border-red-200 text-red-700'
+                              : 'bg-white border-slate-200 text-slate-700'
+                          }`}>
+                            Wt: {busWeight}t
+                          </span>
                         </div>
 
-                        {(bus.notRecommendedForRoutes || bus.status === 'maintenance' || bus.status === 'retired') && (
+                        {(issues.length > 0 || bus.notRecommendedForRoutes || bus.status === 'maintenance' || bus.status === 'retired') && (
                           <div className="bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5 text-[10px] text-red-800 font-bold flex items-start space-x-1">
                             <AlertTriangle className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />
                             <span>
-                              {bus.notRecommendedForRoutes
+                              {issues.length > 0
+                                ? issues.join(' • ')
+                                : bus.notRecommendedForRoutes
                                 ? `Not Suitable: ${bus.fieldRestrictionReason || 'Field defect / handling / lights'}`
                                 : `Status: ${bus.status.toUpperCase()} — Not in active service`}
                             </span>
@@ -620,11 +686,14 @@ export default function FleetCompatibility() {
                       <div className="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
                         <button
                           type="button"
+                          disabled={isBlocked}
                           onClick={() => setBusTier(bus.id, tier === 'recommended' ? 'none' : 'recommended')}
-                          className={`py-1.5 px-2 rounded-lg border transition cursor-pointer ${
-                            tier === 'recommended'
-                              ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
-                              : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50'
+                          className={`py-1.5 px-2 rounded-lg border transition ${
+                            isBlocked
+                              ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                              : tier === 'recommended'
+                              ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm cursor-pointer'
+                              : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50 cursor-pointer'
                           }`}
                         >
                           Recommended
@@ -666,81 +735,137 @@ export default function FleetCompatibility() {
             {VEHICLE_CLASSES.map((vc) => {
               const tier = getClassTier(vc.type);
               const activeLengthM = selectedClassLengths[vc.type] ?? vc.lengthM;
-              const dimRisks = getDimensionRisks(vc.heightM, vc.widthM, activeLengthM, vc.type === 'double_decker');
+              const activeWeightT = selectedClassWeights[vc.type] ?? vc.weightTonnes;
+              const issues = getVehicleComplianceIssues(
+                vc.heightM,
+                vc.widthM,
+                activeLengthM,
+                activeWeightT,
+                vc.type
+              );
+              const isBlocked = issues.length > 0;
               return (
                 <div
                   key={vc.type}
                   className={`p-3.5 rounded-xl border-2 transition-all flex flex-col justify-between gap-2.5 ${
-                    tier === 'recommended'
+                    isBlocked
+                      ? 'border-red-300 bg-red-50/40'
+                      : tier === 'recommended'
                       ? 'border-emerald-500 bg-emerald-50/40'
                       : tier === 'backup'
                       ? 'border-amber-500 bg-amber-50/40'
                       : 'border-slate-200 bg-slate-50/50'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-xs font-black text-slate-900">{vc.label}</div>
-                      <div className="text-[10px] text-slate-500">{vc.models}</div>
-                      <div className="flex flex-wrap gap-1.5 mt-1.5 text-[10px] font-bold">
-                        <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
-                          H: {vc.heightM}m
-                        </span>
-                        <span className={`px-1.5 py-0.5 rounded border ${
-                          vc.widthM > maxWidthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
-                        }`}>
-                          W: {vc.widthM}m
-                        </span>
-                        <span className={`px-1.5 py-0.5 rounded border ${
-                          activeLengthM > maxLengthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
-                        }`}>
-                          L: {activeLengthM}m
-                        </span>
+                  <div className="space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-black text-slate-900">{vc.label}</div>
+                        <div className="text-[10px] text-slate-500">{vc.models}</div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-1 mt-2">
-                        <span className="text-[9px] font-bold text-slate-400 uppercase mr-0.5">Lengths:</span>
-                        {vc.standardLengths.map((len) => {
-                          const isSelectedLen = activeLengthM === len;
-                          const exceedsLen = len > maxLengthM;
-                          return (
-                            <button
-                              key={len}
-                              type="button"
-                              onClick={() => setSelectedClassLengths((prev) => ({ ...prev, [vc.type]: len }))}
-                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold border transition cursor-pointer ${
-                                isSelectedLen
-                                  ? exceedsLen
-                                    ? 'bg-red-600 text-white border-red-700'
-                                    : 'bg-stagecoach-navy text-white border-stagecoach-navy'
-                                  : exceedsLen
-                                  ? 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100'
-                                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-                              }`}
-                            >
-                              {len}m
-                            </button>
-                          );
-                        })}
-                      </div>
+                      {isBlocked && (
+                        <span
+                          className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-600 text-white shrink-0"
+                          title={issues.join(' | ')}
+                        >
+                          Prohibited
+                        </span>
+                      )}
                     </div>
-                    {dimRisks.length > 0 && (
-                      <span
-                        className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-100 text-red-700 border border-red-200 shrink-0"
-                        title={dimRisks.join(', ')}
-                      >
-                        Exceeds Limit
+
+                    <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                      <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+                        H: {vc.heightM}m
                       </span>
+                      <span className={`px-1.5 py-0.5 rounded border ${
+                        vc.widthM > maxWidthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
+                      }`}>
+                        W: {vc.widthM}m
+                      </span>
+                      <span className={`px-1.5 py-0.5 rounded border ${
+                        activeLengthM > maxLengthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
+                      }`}>
+                        L: {activeLengthM}m
+                      </span>
+                      <span className={`px-1.5 py-0.5 rounded border ${
+                        compatibility.minBridgeWeightTonnes !== null && activeWeightT > compatibility.minBridgeWeightTonnes
+                          ? 'bg-red-50 border-red-200 text-red-700'
+                          : 'bg-white border-slate-200 text-slate-700'
+                      }`}>
+                        Wt: {activeWeightT}t
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="text-[9px] font-bold text-slate-400 uppercase mr-0.5">Lengths:</span>
+                      {vc.standardLengths.map((len) => {
+                        const isSelectedLen = activeLengthM === len;
+                        const exceedsLen = len > maxLengthM;
+                        return (
+                          <button
+                            key={len}
+                            type="button"
+                            onClick={() => setSelectedClassLengths((prev) => ({ ...prev, [vc.type]: len }))}
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold border transition cursor-pointer ${
+                              isSelectedLen
+                                ? exceedsLen
+                                  ? 'bg-red-600 text-white border-red-700'
+                                  : 'bg-stagecoach-navy text-white border-stagecoach-navy'
+                                : exceedsLen
+                                ? 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100'
+                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            {len}m
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="text-[9px] font-bold text-slate-400 uppercase mr-0.5">Weights:</span>
+                      {vc.standardWeights.map((wt) => {
+                        const isSelectedWt = activeWeightT === wt;
+                        const exceedsWt = compatibility.minBridgeWeightTonnes !== null && wt > compatibility.minBridgeWeightTonnes;
+                        return (
+                          <button
+                            key={wt}
+                            type="button"
+                            onClick={() => setSelectedClassWeights((prev) => ({ ...prev, [vc.type]: wt }))}
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold border transition cursor-pointer ${
+                              isSelectedWt
+                                ? exceedsWt
+                                  ? 'bg-red-600 text-white border-red-700'
+                                  : 'bg-stagecoach-navy text-white border-stagecoach-navy'
+                                : exceedsWt
+                                ? 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100'
+                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            {wt}t
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {isBlocked && (
+                      <div className="bg-red-50 border border-red-200 rounded-lg px-2 py-1 text-[10px] text-red-800 font-bold">
+                        🚫 {issues.join(' • ')}
+                      </div>
                     )}
                   </div>
 
                   <div className="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
                     <button
                       type="button"
+                      disabled={isBlocked}
                       onClick={() => setClassTier(vc.type, tier === 'recommended' ? 'none' : 'recommended')}
-                      className={`py-1.5 px-2 rounded-lg border transition cursor-pointer ${
-                        tier === 'recommended'
-                          ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50'
+                      className={`py-1.5 px-2 rounded-lg border transition ${
+                        isBlocked
+                          ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                          : tier === 'recommended'
+                          ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm cursor-pointer'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50 cursor-pointer'
                       }`}
                     >
                       Recommended

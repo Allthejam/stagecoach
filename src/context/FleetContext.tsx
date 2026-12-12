@@ -32,6 +32,7 @@ export interface BusVehicle {
   heightM: number;
   widthM: number;
   lengthM: number;
+  weightTonnes?: number;
   turningRadiusM: number;
   seatingCapacity: number;
   isEv: boolean;
