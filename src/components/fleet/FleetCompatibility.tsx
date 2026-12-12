@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import React, { useState, useEffect, useMemo } from 'react';
+import Link from 'next/link';
 import { useRouteContext } from '@/context/RouteContext';
 import { useFleetContext, BusVehicle, VehicleType, VEHICLE_TYPE_LABELS } from '@/context/FleetContext';
 import { evaluateFleetCompatibility } from '@/lib/calculations';
@@ -723,6 +724,13 @@ export default function FleetCompatibility() {
             >
               {depotOnlyFilter ? `Depot: ${currentRoute.depot}` : 'All Network Fleet'}
             </button>
+
+            <Link
+              href="/fleet"
+              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-stagecoach-amber transition"
+            >
+              Edit / Manage Fleet
+            </Link>
           </div>
         </div>
 
@@ -791,6 +799,17 @@ export default function FleetCompatibility() {
                       </span>
                     )}
                   </div>
+
+                  {(bus.notRecommendedForRoutes || bus.status === 'maintenance' || bus.status === 'retired') && (
+                    <div className="bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5 text-[10px] text-red-800 font-bold flex items-start space-x-1">
+                      <AlertTriangle className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />
+                      <span>
+                        {bus.notRecommendedForRoutes
+                          ? `Not Suitable: ${bus.fieldRestrictionReason || 'Field defect / handling / lights'}`
+                          : `Status: ${bus.status.toUpperCase()} — Not in active service`}
+                      </span>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
                     <button

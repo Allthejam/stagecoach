@@ -52,6 +52,8 @@ export default function DepotFleetManagement() {
   const [formSeatingCapacity, setFormSeatingCapacity] = useState(78);
   const [formIsEv, setFormIsEv] = useState(false);
   const [formStatus, setFormStatus] = useState<VehicleStatus>('in_service');
+  const [formNotRecommended, setFormNotRecommended] = useState(false);
+  const [formFieldRestrictionReason, setFormFieldRestrictionReason] = useState('');
   const [formNotes, setFormNotes] = useState('');
   const [formError, setFormError] = useState('');
   const [formSuccess, setFormSuccess] = useState('');
@@ -72,6 +74,8 @@ export default function DepotFleetManagement() {
     setFormSeatingCapacity(78);
     setFormIsEv(false);
     setFormStatus('in_service');
+    setFormNotRecommended(false);
+    setFormFieldRestrictionReason('');
     setFormNotes('');
     setFormError('');
     setFormSuccess('');
@@ -93,6 +97,8 @@ export default function DepotFleetManagement() {
     setFormSeatingCapacity(bus.seatingCapacity);
     setFormIsEv(bus.isEv);
     setFormStatus(bus.status);
+    setFormNotRecommended(Boolean(bus.notRecommendedForRoutes));
+    setFormFieldRestrictionReason(bus.fieldRestrictionReason || '');
     setFormNotes(bus.notes || '');
     setFormError('');
     setFormSuccess('');
@@ -123,6 +129,8 @@ export default function DepotFleetManagement() {
       seatingCapacity: Number(formSeatingCapacity),
       isEv: formIsEv,
       status: formStatus,
+      notRecommendedForRoutes: formNotRecommended,
+      fieldRestrictionReason: formNotRecommended ? (formFieldRestrictionReason.trim() || 'Unsuitable for route allocation (mechanical / lighting / handling)') : undefined,
       notes: formNotes.trim() || undefined
     };
 
@@ -369,28 +377,45 @@ export default function DepotFleetManagement() {
                   </div>
 
                   {/* Physical Specs Grid */}
-                  <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-center">
-                    <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
-                      <span className="text-[10px] text-slate-500 block font-semibold">Height</span>
+                  <div className="grid grid-cols-4 gap-1.5 pt-2 border-t border-slate-100 text-center">
+                    <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-100">
+                      <span className="text-[9px] text-slate-500 block font-semibold">Height</span>
                       <span className={'text-xs font-black ' + (isDoubleDecker ? 'text-amber-700' : 'text-slate-900')}>
                         {bus.heightM.toFixed(2)}m
                       </span>
                     </div>
 
-                    <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
-                      <span className="text-[10px] text-slate-500 block font-semibold">Turning</span>
+                    <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-100">
+                      <span className="text-[9px] text-slate-500 block font-semibold">Width</span>
                       <span className="text-xs font-black text-slate-900">
-                        {bus.turningRadiusM.toFixed(1)}m
+                        {bus.widthM.toFixed(2)}m
                       </span>
                     </div>
 
-                    <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
-                      <span className="text-[10px] text-slate-500 block font-semibold">Capacity</span>
+                    <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-100">
+                      <span className="text-[9px] text-slate-500 block font-semibold">Length</span>
                       <span className="text-xs font-black text-slate-900">
-                        {bus.seatingCapacity} seats
+                        {bus.lengthM.toFixed(1)}m
+                      </span>
+                    </div>
+
+                    <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-100">
+                      <span className="text-[9px] text-slate-500 block font-semibold">Seats</span>
+                      <span className="text-xs font-black text-slate-900">
+                        {bus.seatingCapacity}
                       </span>
                     </div>
                   </div>
+
+                  {bus.notRecommendedForRoutes && (
+                    <div className="bg-red-50 border border-red-200 rounded-xl p-2.5 text-[11px] text-red-800 flex items-start space-x-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />
+                      <div>
+                        <strong className="block text-[10px] uppercase">Not Suitable for Route Use:</strong>
+                        <span>{bus.fieldRestrictionReason || 'Poor handling / lighting / mechanical issue'}</span>
+                      </div>
+                    </div>
+                  )}
 
                   {/* EV or Special Specs */}
                   {bus.isEv && (
@@ -644,6 +669,45 @@ export default function DepotFleetManagement() {
                   <option value="reserve">Reserve Fleet</option>
                   <option value="retired">Decommissioned / Retired</option>
                 </select>
+              </div>
+
+              {/* Operational Suitability / Field Defect Flag */}
+              <div className="bg-red-50/70 border border-red-200 rounded-xl p-3 space-y-2">
+                <label className="flex items-center space-x-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formNotRecommended}
+                    onChange={(e) => setFormNotRecommended(e.target.checked)}
+                    className="w-4 h-4 text-red-600 rounded border-red-300"
+                  />
+                  <span className="text-xs font-bold text-red-900">
+                    ⚠️ Mark Unsuitable for Route Allocation (even if dimensions fit on paper)
+                  </span>
+                </label>
+
+                {formNotRecommended && (
+                  <div className="space-y-1.5">
+                    <input
+                      type="text"
+                      value={formFieldRestrictionReason}
+                      onChange={(e) => setFormFieldRestrictionReason(e.target.value)}
+                      placeholder="e.g. Old chassis, poor headlights for unlit winter roads, poor handling..."
+                      className="w-full text-xs px-3 py-1.5 border border-red-300 rounded-lg bg-white focus:outline-none"
+                    />
+                    <div className="flex flex-wrap gap-1">
+                      {['Poor Headlights (Winter/Unlit)', 'Poor Handling / Steering', 'Older Chassis / Hill Climb', 'Brake / Suspension Caution'].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setFormFieldRestrictionReason(preset)}
+                          className="px-2 py-0.5 rounded bg-white border border-red-200 text-[10px] font-bold text-red-700 hover:bg-red-100 cursor-pointer"
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div>

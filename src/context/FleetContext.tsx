@@ -36,6 +36,8 @@ export interface BusVehicle {
   seatingCapacity: number;
   isEv: boolean;
   status: VehicleStatus;
+  notRecommendedForRoutes?: boolean;
+  fieldRestrictionReason?: string;
   notes?: string;
   updatedAt: string;
 }
@@ -123,7 +125,10 @@ export function FleetProvider({ children }: { children: ReactNode }) {
 
     if (isFirebaseConfigured && db) {
       try {
-        await setDoc(doc(db, 'buses', id), busRecord);
+        const cleanRecord = Object.fromEntries(
+          Object.entries(busRecord).filter(([, v]) => v !== undefined)
+        );
+        await setDoc(doc(db, 'buses', id), cleanRecord);
       } catch (err: any) {
         console.error('Firestore save bus error:', err);
         return { success: false, error: err.message || 'Could not save bus to cloud database.' };
@@ -144,7 +149,10 @@ export function FleetProvider({ children }: { children: ReactNode }) {
 
     if (isFirebaseConfigured && db) {
       try {
-        await setDoc(doc(db, 'buses', id), { ...updates, updatedAt: new Date().toISOString() }, { merge: true });
+        const cleanUpdates = Object.fromEntries(
+          Object.entries({ ...updates, updatedAt: new Date().toISOString() }).filter(([, v]) => v !== undefined)
+        );
+        await setDoc(doc(db, 'buses', id), cleanUpdates, { merge: true });
       } catch (err: any) {
         console.error('Firestore update bus error:', err);
         return { success: false, error: err.message || 'Could not update bus in cloud database.' };
