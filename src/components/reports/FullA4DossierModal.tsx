@@ -4,7 +4,7 @@ import React, { useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouteContext } from '@/context/RouteContext';
 import { useFleetContext, VEHICLE_TYPE_LABELS } from '@/context/FleetContext';
-import { getRiskLevel } from '@/lib/calculations';
+import { getRiskLevel, calculateRouteOverallRisk } from '@/lib/calculations';
 import { StopType } from '@/types/route';
 import RiskMatrix5x5 from '@/components/hazards/RiskMatrix5x5';
 import {
@@ -92,6 +92,7 @@ export default function FullA4DossierModal() {
   const backupBuses = buses.filter((b) => vr.backupVehicleIds?.includes(b.id));
   const recommendedTypes = vr.recommendedVehicleTypes || [];
   const backupTypes = vr.backupVehicleTypes || [];
+  const routeOverallRisk = calculateRouteOverallRisk(hazards, currentRoute.totalDistanceKm);
 
   const handlePrintNow = () => {
     window.print();
@@ -149,11 +150,16 @@ export default function FullA4DossierModal() {
                 Operating Region: {currentRoute.region} • Depot: {currentRoute.depot}
               </p>
             </div>
-            <div className="bg-slate-900 text-white px-5 py-3 rounded-2xl text-right">
+            <div className="bg-slate-900 text-white px-5 py-3 rounded-2xl text-right space-y-1">
               <div className="text-[10px] uppercase font-bold text-slate-400">Assessment Status</div>
               <div className="text-lg font-black text-stagecoach-amber">
                 {(gov?.status || currentRoute.status || 'DRAFT').toString().replace(/_/g, ' ').toUpperCase()}
               </div>
+              {hazards.length > 0 && (
+                <div className="text-xs font-black text-white">
+                  Route Risk: {routeOverallRisk.overallScore}/25 ({routeOverallRisk.riskInfo.level})
+                </div>
+              )}
               <div className="text-[11px] text-slate-300">ID: {currentRoute.id}</div>
             </div>
           </div>
@@ -327,7 +333,7 @@ export default function FullA4DossierModal() {
           </div>
 
           <div className="dossier-avoid-break">
-            <RiskMatrix5x5 hazards={hazards} />
+            <RiskMatrix5x5 hazards={hazards} totalDistanceKm={currentRoute.totalDistanceKm} />
           </div>
 
           {hazards.length === 0 ? (

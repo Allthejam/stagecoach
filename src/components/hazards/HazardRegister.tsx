@@ -83,7 +83,7 @@ export default function HazardRegister() {
       </div>
 
       {/* 5x5 Matrix Card */}
-      <RiskMatrix5x5 hazards={hazards} />
+      <RiskMatrix5x5 hazards={hazards} totalDistanceKm={currentRoute.totalDistanceKm} />
 
       {/* Filters & Search */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200">

@@ -96,6 +96,76 @@ export function getRiskLevel(score: number): {
 }
 
 /**
+ * Calculates an overall 1-25 Route Risk Score that respects the 5x5 scale
+ * without inflating long routes by raw summation.
+ */
+export function calculateRouteOverallRisk(
+  hazards: HazardObservation[],
+  totalDistanceKm: number = 0
+): {
+  overallScore: number;
+  peakScore: number;
+  winterPeakScore: number | null;
+  highCount: number;
+  medCount: number;
+  lowCount: number;
+  hazardsPer10Km: number;
+  riskInfo: ReturnType<typeof getRiskLevel>;
+} {
+  if (!hazards || hazards.length === 0) {
+    return {
+      overallScore: 0,
+      peakScore: 0,
+      winterPeakScore: null,
+      highCount: 0,
+      medCount: 0,
+      lowCount: 0,
+      hazardsPer10Km: 0,
+      riskInfo: getRiskLevel(1),
+    };
+  }
+
+  const peakScore = Math.max(...hazards.map((h) => h.residualScore || 1));
+  const highCount = hazards.filter((h) => (h.residualScore || 0) >= 15).length;
+  const medCount = hazards.filter((h) => (h.residualScore || 0) >= 8 && (h.residualScore || 0) < 15).length;
+  const lowCount = hazards.length - highCount - medCount;
+
+  const hazardsPer10Km =
+    totalDistanceKm > 0
+      ? parseFloat((hazards.length / (totalDistanceKm / 10)).toFixed(1))
+      : hazards.length;
+
+  let uplift = 0;
+  if (peakScore >= 8) {
+    if (highCount >= 3) uplift += 2;
+    else if (highCount === 2) uplift += 1;
+
+    if (medCount >= 4 || (hazardsPer10Km >= 5 && medCount >= 2)) {
+      uplift += 1;
+    }
+  }
+
+  const overallScore = Math.min(25, peakScore + Math.min(3, uplift));
+
+  const winterScores = hazards
+    .filter((h) => h.seasonality === 'winter_critical')
+    .map((h) => h.winterScore || h.initialScore || 1);
+  const winterPeakScore =
+    winterScores.length > 0 ? Math.min(25, Math.max(overallScore, ...winterScores)) : null;
+
+  return {
+    overallScore,
+    peakScore,
+    winterPeakScore,
+    highCount,
+    medCount,
+    lowCount,
+    hazardsPer10Km,
+    riskInfo: getRiskLevel(overallScore),
+  };
+}
+
+/**
  * Validates fleet restrictions against logged route hazards
  */
 export function evaluateFleetCompatibility(
