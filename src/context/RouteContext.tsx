@@ -949,8 +949,8 @@ export function RouteProvider({ children }: { children: ReactNode }) {
         shouldAppend = true;
       } else {
         stepDistanceKm = calculateHaversineDistanceKm(lastCoord[0], lastCoord[1], lat, lng);
-        // Minimum 5m movement to avoid GPS jitter, max 1km to avoid teleports
-        if (stepDistanceKm >= 0.005 && stepDistanceKm < 1.0) {
+        // Minimum 5m movement to avoid GPS jitter; allow up to 15km so rural Highland GPS signal gaps don't lock out future points
+        if (stepDistanceKm >= 0.005 && stepDistanceKm < 15.0) {
           shouldAppend = true;
         }
       }

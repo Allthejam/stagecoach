@@ -93,6 +93,7 @@ export default function LeafletMap() {
   const [altMaxHeightM, setAltMaxHeightM] = useState<string>('');
   const [altMaxWeightT, setAltMaxWeightT] = useState<string>('');
   const [isRoutingEscape, setIsRoutingEscape] = useState(false);
+  const [isRepairingRoutePath, setIsRepairingRoutePath] = useState(false);
   const [isDrivingEscapeRoute, setIsDrivingEscapeRoute] = useState(false);
   const [editingEscapeRouteId, setEditingEscapeRouteId] = useState<string | null>(null);
   const escapeWatchIdRef = useRef<number | null>(null);
@@ -245,6 +246,45 @@ export default function LeafletMap() {
       }
     }
     return null;
+  };
+
+  const handleTraceRouteFromStops = async () => {
+    if (!currentRoute || currentRoute.stops.length < 2) {
+      showToast('Need at least 2 recorded stops to trace the road route');
+      return;
+    }
+
+    setIsRepairingRoutePath(true);
+    try {
+      const sortedStops = [...currentRoute.stops].sort((a, b) => (a.order || 0) - (b.order || 0));
+      const waypoints: [number, number][] = sortedStops.map((s) => [s.lat, s.lng]);
+      if (currentRoute.pathCoordinates.length === 1) {
+        const startPt = currentRoute.pathCoordinates[0];
+        const firstStop = waypoints[0];
+        if (Math.abs(startPt[0] - firstStop[0]) > 0.0005 || Math.abs(startPt[1] - firstStop[1]) > 0.0005) {
+          waypoints.unshift(startPt);
+        }
+      }
+
+      const snapped = await fetchSnappedRoadCoords(waypoints);
+      const finalCoords = snapped ? snapped.coords : waypoints;
+      const nextDistKm = snapped ? snapped.distanceKm : calculateTotalRouteDistanceKm(finalCoords);
+
+      updateCurrentRoute((prev) => ({
+        ...prev,
+        pathCoordinates: finalCoords,
+        totalDistanceKm: nextDistKm,
+        updatedAt: new Date().toISOString(),
+      }));
+
+      showToast(
+        snapped
+          ? `✅ Traced road route through ${sortedStops.length} stops (${nextDistKm} km)`
+          : `⚠️ Connected ${sortedStops.length} stops (${nextDistKm} km) — road router offline`
+      );
+    } finally {
+      setIsRepairingRoutePath(false);
+    }
   };
 
   const handleSaveEscapeRoute = async (autoSnapRoads: boolean) => {
@@ -622,9 +662,9 @@ export default function LeafletMap() {
 
     if (currentRoute.pathCoordinates && currentRoute.pathCoordinates.length > 0) {
       const polyline = L.polyline(currentRoute.pathCoordinates, {
-        color: '#002D62',
-        weight: 6,
-        opacity: 0.9,
+        color: '#00387A',
+        weight: 7,
+        opacity: 0.95,
         lineJoin: 'round',
       }).addTo(map);
 
@@ -1643,6 +1683,31 @@ export default function LeafletMap() {
             </div>
           </div>
         )}
+
+        {/* Repair Banner when stops exist but route line has < 2 points */}
+        {currentRoute &&
+          surveyStatus !== 'recording' &&
+          currentRoute.stops.length >= 2 &&
+          currentRoute.pathCoordinates.length < 2 && (
+            <div className="bg-sky-50 border-2 border-sky-400 rounded-2xl p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-sky-950">
+                <strong className="block font-black">
+                  Route Stops Saved Without Highlighted Road Line ({currentRoute.stops.length} stops)
+                </strong>
+                <span>
+                  Click to automatically snap a highlighted blue road line through your recorded stops — no need to re-drive the route.
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={isRepairingRoutePath}
+                onClick={handleTraceRouteFromStops}
+                className="px-4 py-2 rounded-xl bg-stagecoach-navy hover:bg-slate-800 disabled:opacity-50 text-stagecoach-amber text-xs font-black shadow cursor-pointer shrink-0"
+              >
+                {isRepairingRoutePath ? 'Tracing Road Line...' : '✨ Trace Route Through Stops'}
+              </button>
+            </div>
+          )}
 
         {/* Saved Alternative Routes Quick-Manage Strip */}
         {(surveyStatus === 'idle' || surveyStatus === 'completed') &&
