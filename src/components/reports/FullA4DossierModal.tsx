@@ -334,7 +334,7 @@ export default function FullA4DossierModal() {
               <span className="text-[10px] font-black uppercase tracking-wider text-stagecoach-blue block mb-1">
                 Route Summary &amp; Operational Context ({currentRoute.routeServiceType || 'Service Route'})
               </span>
-              <p className="text-slate-800 font-medium leading-relaxed">{currentRoute.routeSummary}</p>
+              <p className="text-slate-800 font-medium leading-relaxed whitespace-pre-line">{currentRoute.routeSummary}</p>
             </div>
           )}
 
@@ -635,7 +635,7 @@ export default function FullA4DossierModal() {
                       <strong className="text-emerald-900 uppercase text-[10px] block mb-0.5">
                         Mandatory Control Measures:
                       </strong>
-                      <span className="text-slate-800 font-medium">{h.controlMeasures || h.controlMeasure}</span>
+                      <span className="text-slate-800 font-medium whitespace-pre-line">{h.controlMeasures || h.controlMeasure}</span>
                     </div>
 
                     {h.vehicleRestrictions && h.vehicleRestrictions.length > 0 && (
@@ -777,7 +777,7 @@ export default function FullA4DossierModal() {
                     </div>
 
                     <div className="col-span-4 p-2.5 text-slate-800 space-y-1">
-                      <p className="font-medium leading-snug">{h.controlMeasures || h.controlMeasure}</p>
+                      <p className="font-medium leading-snug whitespace-pre-line">{h.controlMeasures || h.controlMeasure}</p>
                       {(h.speedLimitMph || h.weightLimitTonnes || h.maxVehicleLengthM || h.maxVehicleWidthM) && (
                         <div className="text-[10px] font-black text-red-700 pt-1">
                           {[
@@ -1072,7 +1072,7 @@ export default function FullA4DossierModal() {
                     </div>
 
                     <div className="col-span-4 p-2.5 text-slate-800 space-y-1">
-                      <p className="font-medium leading-snug">{h.controlMeasures || h.controlMeasure}</p>
+                      <p className="font-medium leading-snug whitespace-pre-line">{h.controlMeasures || h.controlMeasure}</p>
                       {(h.speedLimitMph || h.weightLimitTonnes || h.maxVehicleLengthM || h.maxVehicleWidthM) && (
                         <div className="text-[10px] font-black text-red-700 pt-1">
                           {[
