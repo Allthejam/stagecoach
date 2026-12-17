@@ -101,6 +101,15 @@ export default function DossierMapSnapshot({ route, mode }: DossierMapSnapshotPr
       }).addTo(map);
     });
 
+    // Always include path, escape routes, stops, and hazards in bounds so the entire route fits
+    (route.stops || []).forEach((s) => allBoundsPts.push([s.lat, s.lng]));
+    (route.hazards || []).forEach((h) => {
+      allBoundsPts.push([h.lat, h.lng]);
+      if (h.endLat !== undefined && h.endLng !== undefined) {
+        allBoundsPts.push([h.endLat, h.endLng]);
+      }
+    });
+
     // 3. Full Operational Mode: Add Stops & Hazards
     if (mode === 'full_operational') {
       (route.stops || []).forEach((stop, idx) => {
@@ -158,33 +167,51 @@ export default function DossierMapSnapshot({ route, mode }: DossierMapSnapshotPr
       });
     }
 
+    const refitEntireRoute = () => {
+      if (!mapRef.current) return;
+      mapRef.current.invalidateSize({ animate: false });
+      if (allBoundsPts.length >= 2) {
+        mapRef.current.fitBounds(allBoundsPts, { padding: [40, 40], animate: false });
+      } else if (allBoundsPts.length === 1) {
+        mapRef.current.setView(allBoundsPts[0], 14, { animate: false });
+      }
+    };
+
     if (allBoundsPts.length >= 2) {
-      map.fitBounds(allBoundsPts, { padding: [30, 30] });
+      map.fitBounds(allBoundsPts, { padding: [40, 40], animate: false });
     } else if (allBoundsPts.length === 1) {
-      map.setView(allBoundsPts[0], 14);
+      map.setView(allBoundsPts[0], 14, { animate: false });
     }
 
     mapRef.current = map;
 
-    const timer = setTimeout(() => {
-      map.invalidateSize({ animate: false });
-      if (allBoundsPts.length >= 2) {
-        map.fitBounds(allBoundsPts, { padding: [30, 30] });
-      }
-    }, 250);
+    const timer = setTimeout(refitEntireRoute, 250);
+    const timer2 = setTimeout(refitEntireRoute, 750);
 
+    let resizeObs: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+      resizeObs = new ResizeObserver(() => {
+        refitEntireRoute();
+      });
+      resizeObs.observe(containerRef.current);
+    }
+
+    window.addEventListener('beforeprint', refitEntireRoute);
     const readyFallback = setTimeout(() => setTilesReady(true), 2500);
 
     return () => {
       clearTimeout(timer);
+      clearTimeout(timer2);
       clearTimeout(readyFallback);
+      window.removeEventListener('beforeprint', refitEntireRoute);
+      if (resizeObs) resizeObs.disconnect();
       map.remove();
       mapRef.current = null;
     };
   }, [route, mode]);
 
   return (
-    <div className="relative w-full h-[640px] rounded-xl overflow-hidden border-2 border-slate-300 bg-slate-100">
+    <div className="relative w-full h-[520px] print:h-[540px] rounded-xl overflow-hidden border-2 border-slate-300 bg-slate-100">
       <div ref={containerRef} className="w-full h-full" />
       {!tilesReady && (
         <div className="no-print absolute top-3 right-3 z-[500] bg-slate-900/90 text-white text-[11px] font-bold px-3 py-1 rounded-full">

@@ -145,9 +145,9 @@ export default function FullA4DossierModal() {
         id="printable-a4-dossier"
         className="max-w-[900px] mx-auto my-6 bg-white text-slate-900 shadow-2xl print:shadow-none print:my-0 print:max-w-none print:w-full"
       >
-        {/* ================= PAGE 0: OFFICIAL HS4 ROUTE RISK ASSESSMENT CHECKLIST COVER ================= */}
-        <section className="p-8 sm:p-10 space-y-5 dossier-page-break dossier-avoid-break">
-          <div className="border-b-4 border-stagecoach-navy pb-4 flex flex-wrap items-center justify-between gap-4">
+        {/* ================= PAGE 0A: OFFICIAL HS4 ROUTE RISK ASSESSMENT CHECKLIST COVER ================= */}
+        <section className="p-6 sm:p-8 print:p-4 space-y-4 dossier-page-break">
+          <div className="border-b-4 border-stagecoach-navy pb-3 flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="text-[11px] font-black uppercase tracking-widest text-stagecoach-blue">
                 HS4 (18a) • Mandatory Legal Compliance Cover
@@ -162,7 +162,7 @@ export default function FullA4DossierModal() {
             </div>
           </div>
 
-          <div className="text-[11px] leading-relaxed text-slate-800 space-y-2.5 bg-slate-50 border border-slate-200 rounded-2xl p-5">
+          <div className="text-[11px] leading-relaxed text-slate-800 space-y-2.5 bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5">
             <p>
               This checklist is designed to be a guide to indicate the areas you should look at when trying to identify the hazards associated with routes, and to assist in assessing whether existing precautions are adequate or need to be improved. The checklist is not exhaustive but provides an outline of the sort of things you should be looking for and the arrangements which need to be put in place to ensure the safety of both drivers, passengers and other road users.
             </p>
@@ -203,8 +203,25 @@ export default function FullA4DossierModal() {
               Every <strong>5 years</strong> a new Route Risk Assessment Checklist (HS4) must be completed for each route. Any actions required must be listed in the &apos;actions required&apos; column, together with the target date for completion.
             </p>
           </div>
+        </section>
 
-          <div className="border-2 border-slate-900 rounded-xl overflow-hidden text-xs">
+        {/* ================= PAGE 0B: HS4 ROUTE & VEHICLE ALLOCATION TABLE ================= */}
+        <section className="p-6 sm:p-8 print:p-4 space-y-5 dossier-page-break">
+          <div className="border-b-2 border-slate-900 pb-3 flex items-center justify-between">
+            <div>
+              <div className="text-[10px] font-black uppercase tracking-widest text-stagecoach-blue">
+                HS4 (18a) • Route Identification &amp; Vehicle Allocation Schedule
+              </div>
+              <h2 className="text-xl font-black text-slate-950">
+                Route {currentRoute.routeNumber} — {currentRoute.routeTitle}
+              </h2>
+            </div>
+            <span className="text-xs font-bold px-3 py-1 rounded-lg bg-slate-100 border border-slate-300">
+              {currentRoute.routeServiceType || 'Service Route'}
+            </span>
+          </div>
+
+          <div className="border-2 border-slate-900 rounded-xl overflow-hidden text-xs dossier-avoid-break">
             <div className="grid grid-cols-2 border-b border-slate-900 bg-slate-100">
               <div className="p-2.5 border-r border-slate-900 font-black">
                 Company – {currentRoute.operatingCompany || 'Stagecoach'}
@@ -261,7 +278,7 @@ export default function FullA4DossierModal() {
         </section>
 
         {/* ================= PAGE 1: COVER & EXECUTIVE SUMMARY ================= */}
-        <section className="p-8 sm:p-10 space-y-6 dossier-page-break dossier-avoid-break">
+        <section className="p-6 sm:p-8 print:p-4 space-y-4 dossier-page-break">
           <div className="border-b-4 border-stagecoach-amber pb-6 flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="text-xs font-black uppercase tracking-widest text-stagecoach-blue">
@@ -459,7 +476,7 @@ export default function FullA4DossierModal() {
         </section>
 
         {/* ================= PAGE 2: MAP 1 — ROUTE & ESCAPE ROUTE ONLY ================= */}
-        <section className="p-8 sm:p-10 space-y-4 dossier-page-break dossier-avoid-break">
+        <section className="p-6 sm:p-8 print:p-4 space-y-3 dossier-page-break">
           <div className="flex items-center justify-between border-b-2 border-slate-200 pb-3">
             <div>
               <span className="text-[10px] font-black uppercase tracking-wider text-stagecoach-blue">
@@ -497,7 +514,7 @@ export default function FullA4DossierModal() {
         </section>
 
         {/* ================= PAGE 3: MAP 2 — FULL OPERATIONAL (STOPS & HAZARDS) ================= */}
-        <section className="p-8 sm:p-10 space-y-4 dossier-page-break dossier-avoid-break">
+        <section className="p-6 sm:p-8 print:p-4 space-y-3 dossier-page-break">
           <div className="flex items-center justify-between border-b-2 border-slate-200 pb-3">
             <div>
               <span className="text-[10px] font-black uppercase tracking-wider text-red-700">
@@ -525,7 +542,7 @@ export default function FullA4DossierModal() {
         </section>
 
         {/* ================= PAGES 4+: 5x5 MATRIX & HAZARD REGISTER ================= */}
-        <section className="p-8 sm:p-10 space-y-6 dossier-page-break">
+        <section className="p-6 sm:p-8 print:p-4 space-y-6 dossier-page-break">
           <div className="border-b-2 border-slate-200 pb-3">
             <span className="text-[10px] font-black uppercase tracking-wider text-red-700">
               Section 3 • HSE Risk Assessment
@@ -658,7 +675,7 @@ export default function FullA4DossierModal() {
 
         {/* ================= SECTION 3B: HS4 PICTORIAL ROUTE RISK ASSESSMENT ================= */}
         {hazards.length > 0 && (
-          <section className="p-8 sm:p-10 space-y-4 dossier-page-break">
+          <section className="p-6 sm:p-8 print:p-4 space-y-4 dossier-page-break">
             <div className="border-b-2 border-slate-200 pb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="text-[10px] font-black uppercase tracking-wider text-stagecoach-blue">
@@ -782,7 +799,7 @@ export default function FullA4DossierModal() {
         )}
 
         {/* ================= APPROVED FLEET ONLY ================= */}
-        <section className="p-8 sm:p-10 space-y-5 dossier-page-break dossier-avoid-break">
+        <section className="p-6 sm:p-8 print:p-4 space-y-5 dossier-page-break">
           <div className="border-b-2 border-slate-200 pb-3">
             <span className="text-[10px] font-black uppercase tracking-wider text-stagecoach-blue">
               Section 4 • Approved Fleet Allocation & Dimensional Clearances
@@ -906,7 +923,7 @@ export default function FullA4DossierModal() {
         </section>
 
         {/* ================= ROUTE STOPS & DETECTED POINTS (CLEANED LABELS) ================= */}
-        <section className="p-8 sm:p-10 space-y-4 dossier-page-break">
+        <section className="p-6 sm:p-8 print:p-4 space-y-4 dossier-page-break">
           <div className="border-b-2 border-slate-200 pb-3">
             <span className="text-[10px] font-black uppercase tracking-wider text-stagecoach-blue">
               Section 5 • Route Timing Points & Stops
@@ -953,7 +970,7 @@ export default function FullA4DossierModal() {
 
         {/* ================= SECTION 3B: HS4 PICTORIAL ROUTE RISK ASSESSMENT ================= */}
         {hazards.length > 0 && (
-          <section className="p-8 sm:p-10 space-y-4 dossier-page-break">
+          <section className="p-6 sm:p-8 print:p-4 space-y-4 dossier-page-break">
             <div className="border-b-2 border-slate-200 pb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="text-[10px] font-black uppercase tracking-wider text-stagecoach-blue">
@@ -1077,7 +1094,7 @@ export default function FullA4DossierModal() {
         )}
 
         {/* ================= DRIVER CAB FLASHCARD & ESCAPE ROUTES ================= */}
-        <section className="p-8 sm:p-10 space-y-5 dossier-page-break dossier-avoid-break">
+        <section className="p-6 sm:p-8 print:p-4 space-y-5 dossier-page-break">
           <div className="border-b-2 border-slate-200 pb-3">
             <span className="text-[10px] font-black uppercase tracking-wider text-amber-700">
               Section 6 • Driver Cab Briefing Notice
@@ -1131,7 +1148,7 @@ export default function FullA4DossierModal() {
         </section>
 
         {/* ================= FINAL PAGE: GOVERNANCE SIGN-OFF & SIGNATURES ================= */}
-        <section className="p-8 sm:p-10 space-y-6 dossier-avoid-break">
+        <section className="p-6 sm:p-8 print:p-4 space-y-6">
           <div className="border-b-2 border-slate-200 pb-3">
             <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700">
               Section 7 • Legal Audit & Governance Sign-Off
