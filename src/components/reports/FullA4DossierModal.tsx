@@ -4,7 +4,8 @@ import React, { useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouteContext } from '@/context/RouteContext';
 import { useFleetContext, VEHICLE_TYPE_LABELS } from '@/context/FleetContext';
-import { getRiskLevel, calculateRouteOverallRisk, detectAnyClearanceConflicts } from '@/lib/calculations';
+import { getRiskLevel, calculateRouteOverallRisk, detectAnyClearanceConflicts, calculateRouteBottleneckLimits } from '@/lib/calculations';
+import { computeFiveYearRenewal } from '@/components/routes/RouteOverviewPanel';
 import { StopType } from '@/types/route';
 import RiskMatrix5x5 from '@/components/hazards/RiskMatrix5x5';
 import {
@@ -94,7 +95,13 @@ export default function FullA4DossierModal() {
   const backupTypes = vr.backupVehicleTypes || [];
   const routeOverallRisk = calculateRouteOverallRisk(hazards, currentRoute.totalDistanceKm);
   const anyConflicts = detectAnyClearanceConflicts(hazards, escapeRoutes);
+  const bottleneck = calculateRouteBottleneckLimits(hazards, escapeRoutes);
   const anyLabel = vr.unlimitedClearance && anyConflicts.hasConflict ? 'ANY*' : 'ANY';
+  const fiveYearRenewal = currentRoute.hs4RenewalDate || computeFiveYearRenewal(currentRoute.assessmentDate);
+  const tt = currentRoute.indicativeTimetable;
+  const hasTimetable = Boolean(
+    tt && (tt.monday || tt.tuesday || tt.wednesday || tt.thursday || tt.friday || tt.saturday || tt.sunday || tt.notes)
+  );
 
   const handlePrintNow = () => {
     window.print();
@@ -138,6 +145,121 @@ export default function FullA4DossierModal() {
         id="printable-a4-dossier"
         className="max-w-[900px] mx-auto my-6 bg-white text-slate-900 shadow-2xl print:shadow-none print:my-0 print:max-w-none print:w-full"
       >
+        {/* ================= PAGE 0: OFFICIAL HS4 ROUTE RISK ASSESSMENT CHECKLIST COVER ================= */}
+        <section className="p-8 sm:p-10 space-y-5 dossier-page-break dossier-avoid-break">
+          <div className="border-b-4 border-stagecoach-navy pb-4 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="text-[11px] font-black uppercase tracking-widest text-stagecoach-blue">
+                HS4 (18a) • Mandatory Legal Compliance Cover
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-black text-slate-950 tracking-tight mt-0.5">
+                ROUTE RISK ASSESSMENT CHECKLIST
+              </h1>
+            </div>
+            <div className="text-right text-xs font-bold text-slate-700 bg-slate-100 px-3.5 py-2 rounded-xl border border-slate-300">
+              <div>Route {currentRoute.routeNumber}</div>
+              <div className="text-[11px] text-slate-500">{currentRoute.routeServiceType || 'Service Route'}</div>
+            </div>
+          </div>
+
+          <div className="text-[11px] leading-relaxed text-slate-800 space-y-2.5 bg-slate-50 border border-slate-200 rounded-2xl p-5">
+            <p>
+              This checklist is designed to be a guide to indicate the areas you should look at when trying to identify the hazards associated with routes, and to assist in assessing whether existing precautions are adequate or need to be improved. The checklist is not exhaustive but provides an outline of the sort of things you should be looking for and the arrangements which need to be put in place to ensure the safety of both drivers, passengers and other road users.
+            </p>
+            <p className="font-bold text-slate-900">
+              Every route must be risk assessed prior to a route being allocated for service. Route Risk Assessments are required for each of the following –
+            </p>
+            <ul className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 font-bold text-slate-900">
+              {(['Service Route', 'School Contract', 'Other Contract Route', 'Engineering Test Route'] as const).map((rt) => {
+                const isSelected = (currentRoute.routeServiceType || 'Service Route') === rt;
+                return (
+                  <li
+                    key={rt}
+                    className={`px-2.5 py-1 rounded-lg border text-[11px] ${
+                      isSelected
+                        ? 'bg-stagecoach-navy text-stagecoach-amber border-stagecoach-navy font-black'
+                        : 'bg-white text-slate-600 border-slate-300'
+                    }`}
+                  >
+                    {isSelected ? '✓ ' : '➢ '}
+                    {rt}
+                  </li>
+                );
+              })}
+            </ul>
+            <p>
+              HS4 (route risk assessment checklist) must be completed within a maximum of one week of the commencement of the service. It is acceptable to carry out a desktop assessment or have a car drive around the route to identify potential hazards if the route is undertaken at very short notice. The HS4 will still need to be completed within the first week of operation.
+            </p>
+            <p>
+              By the end of the following period a pictorial route risk assessment must be completed. This pictorial assessment should clearly identify the significant risks on the route and provide the driver with details of the risks and the actions required to reduce these risks. An example of the minimum requirement for the pictorial format route assessment (Route Risk Assessment Example EX1) and guidance on the route risk assessment procedure are available on the H&amp;S Intranet site.
+            </p>
+            <p>
+              Route Risk Assessments are to be made available to all members of staff who are to drive or manage/supervise the service/route.
+            </p>
+            <p>
+              This route risk assessment checklist and its associated Pictorial Route Risk Assessment must be reviewed during the quarterly H&amp;S meetings until all issues have been resolved/completed. Once all actions have been completed the Route Risk Assessment Checklist and Pictorial Route Risk Assessment must be reviewed every <strong>12 months</strong>, or sooner if any significant changes to the route or following a serious accident that identifies the potential previous hazards that need to be included within the route assessment. All route risk assessment reviews must be recorded on the route&apos;s Risk Assessment review sheet – <strong>HS43</strong>.
+            </p>
+            <p className="font-semibold text-slate-900">
+              Every <strong>5 years</strong> a new Route Risk Assessment Checklist (HS4) must be completed for each route. Any actions required must be listed in the &apos;actions required&apos; column, together with the target date for completion.
+            </p>
+          </div>
+
+          <div className="border-2 border-slate-900 rounded-xl overflow-hidden text-xs">
+            <div className="grid grid-cols-2 border-b border-slate-900 bg-slate-100">
+              <div className="p-2.5 border-r border-slate-900 font-black">
+                Company – {currentRoute.operatingCompany || 'Stagecoach'}
+              </div>
+              <div className="p-2.5 font-black">
+                Date – {currentRoute.assessmentDate}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 border-b border-slate-900">
+              <div className="p-2.5 border-r border-slate-900 font-bold">
+                Depot – {currentRoute.depot}
+              </div>
+              <div className="p-2.5 font-bold">
+                Route Type – {currentRoute.routeServiceType || 'Service Route'}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 border-b border-slate-900 bg-slate-50">
+              <div className="p-2.5 border-r border-slate-900 font-bold">
+                Route Number – {currentRoute.routeNumber} ({currentRoute.routeTitle})
+              </div>
+              <div className="p-2.5 font-bold">
+                12-Month Review (HS43): {currentRoute.reviewDate} • 5-Year HS4 Renewal: {fiveYearRenewal || '—'}
+              </div>
+            </div>
+            <div className="p-3 border-b border-slate-900 space-y-1">
+              <div className="font-black text-slate-900">
+                Vehicles to be allocated to this route –{' '}
+                {vr.unlimitedClearance && !bottleneck.hasBottleneck
+                  ? 'Any (Unrestricted Road Corridor)'
+                  : recommendedBuses.length > 0 || recommendedTypes.length > 0
+                  ? [
+                      ...recommendedTypes.map((t) => VEHICLE_TYPE_LABELS[t as keyof typeof VEHICLE_TYPE_LABELS]?.label || t),
+                      ...recommendedBuses.map((b) => `#${b.fleetNumber} (${b.makeModel})`),
+                    ].join(', ')
+                  : `Vehicles within Max H: ${vr.maxVehicleHeightM ?? 4.4}m, W: ${vr.maxVehicleWidthM ?? 2.55}m, L: ${vr.maxVehicleLengthM ?? 15.0}m`}
+              </div>
+              {bottleneck.hasBottleneck && (
+                <div className="text-[11px] font-bold text-red-700">
+                  Note (Bottleneck / Alternative Route Ceiling): {bottleneck.summaryItems.join(' • ')}
+                </div>
+              )}
+            </div>
+            <div className="p-3 space-y-1 bg-red-50/40">
+              <div className="font-black text-slate-900">
+                Vehicles NOT to be allocated to this route –{' '}
+                {anyConflicts.hasConflict
+                  ? anyConflicts.conflictReasons.join('; ')
+                  : vr.unlimitedClearance
+                  ? 'Nil (No logged vehicle prohibitions)'
+                  : `Any vehicle exceeding H: ${vr.maxVehicleHeightM ?? 4.4}m, W: ${vr.maxVehicleWidthM ?? 2.55}m, L: ${vr.maxVehicleLengthM ?? 15.0}m`}
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* ================= PAGE 1: COVER & EXECUTIVE SUMMARY ================= */}
         <section className="p-8 sm:p-10 space-y-6 dossier-page-break dossier-avoid-break">
           <div className="border-b-4 border-stagecoach-amber pb-6 flex flex-wrap items-start justify-between gap-4">
@@ -196,6 +318,46 @@ export default function FullA4DossierModal() {
                 Route Summary &amp; Operational Context ({currentRoute.routeServiceType || 'Service Route'})
               </span>
               <p className="text-slate-800 font-medium leading-relaxed">{currentRoute.routeSummary}</p>
+            </div>
+          )}
+
+          {/* Notes From RRA Assessor */}
+          {currentRoute.assessorOverviewNotes && (
+            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs">
+              <span className="text-[10px] font-black uppercase tracking-wider text-amber-900 block mb-1">
+                Notes From RRA Assessor
+              </span>
+              <p className="text-slate-800 font-medium leading-relaxed whitespace-pre-line">
+                {currentRoute.assessorOverviewNotes}
+              </p>
+            </div>
+          )}
+
+          {/* 7-Day Indicative Timetable Guide */}
+          {hasTimetable && tt && (
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-black uppercase tracking-wider text-slate-700">
+                  Indicative Start Times From 1st Time Point (7-Day Guide)
+                </span>
+                {tt.notes && <span className="text-[10px] font-semibold text-slate-500">{tt.notes}</span>}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {([
+                  ['Mon', tt.monday],
+                  ['Tue', tt.tuesday],
+                  ['Wed', tt.wednesday],
+                  ['Thu', tt.thursday],
+                  ['Fri', tt.friday],
+                  ['Sat', tt.saturday],
+                  ['Sun', tt.sunday],
+                ] as [string, string | undefined][]).map(([dayLabel, times]) => (
+                  <div key={dayLabel} className="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+                    <span className="text-[9px] font-black uppercase text-slate-500 block">{dayLabel}</span>
+                    <span className="font-semibold text-slate-900">{times?.trim() || '—'}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 

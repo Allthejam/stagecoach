@@ -10,6 +10,7 @@ import FleetCompatibility from '@/components/fleet/FleetCompatibility';
 import DriverFlashcard from '@/components/driver/DriverFlashcard';
 import GovernanceSignOff from '@/components/governance/GovernanceSignOff';
 import RouteAssignmentManager from '@/components/routes/RouteAssignmentManager';
+import RouteOverviewPanel from '@/components/routes/RouteOverviewPanel';
 import AddHazardModal from '@/components/map/AddHazardModal';
 import HazardDetailModal from '@/components/map/HazardDetailModal';
 import { 
@@ -348,7 +349,14 @@ export default function RoutesPage() {
           </div>
         ) : (
           <div className="w-full h-full pb-12">
-            {activeTab === 'map' && <LeafletMap />}
+            {activeTab === 'map' && (
+              <div className="space-y-6">
+                <LeafletMap />
+                <div className="max-w-7xl mx-auto px-3 sm:px-6">
+                  <RouteOverviewPanel />
+                </div>
+              </div>
+            )}
             {activeTab === 'assignments' && (
               <div className="max-w-7xl mx-auto px-3 sm:px-6 py-6">
                 <RouteAssignmentManager />

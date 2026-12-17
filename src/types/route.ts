@@ -188,12 +188,26 @@ export type RouteServiceType =
   | 'Other Contract Route'
   | 'Engineering Test Route';
 
+export interface IndicativeTimetableGuide {
+  monday?: string;
+  tuesday?: string;
+  wednesday?: string;
+  thursday?: string;
+  friday?: string;
+  saturday?: string;
+  sunday?: string;
+  notes?: string;
+}
+
 export interface RouteAssessment {
   id: string;
   routeNumber: string;
   routeTitle: string;
   routeServiceType?: RouteServiceType;
   routeSummary?: string;
+  assessorOverviewNotes?: string;
+  indicativeTimetable?: IndicativeTimetableGuide;
+  hs4RenewalDate?: string;
   direction?: RouteDirection;
   region: string; // User-defined Operating Region
   depot: string;  // User-defined Garage / Depot
