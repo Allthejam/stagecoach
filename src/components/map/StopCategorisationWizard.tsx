@@ -61,12 +61,16 @@ export default function StopCategorisationWizard() {
     isCategorisationWizardOpen,
     setIsCategorisationWizardOpen,
     currentRoute,
+    routes,
     batchUpdateStopCategories,
     setIsSurveySummaryModalOpen,
     surveyStatus,
     showConfirmModal,
-    convertStopToHazard
+    convertStopToHazard,
+    moveStopToRoute,
   } = useRouteContext();
+
+  const otherRoutes = routes.filter((r) => r.id !== currentRoute?.id && !r.isArchived);
 
   const [stopsList, setStopsList] = useState<RouteStop[]>([]);
   const [focusedStopId, setFocusedStopId] = useState<string | null>(null);
@@ -392,6 +396,27 @@ export default function StopCategorisationWizard() {
                     >
                       ⚠️ To Hazard
                     </button>
+                    {otherRoutes.length > 0 && (
+                      <select
+                        value=""
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => {
+                          const targetId = e.target.value;
+                          if (!targetId) return;
+                          moveStopToRoute(stop, targetId);
+                          setStopsList((prev) => prev.filter((s) => s.id !== stop.id));
+                        }}
+                        className="px-2 py-1 rounded-lg bg-slate-900 text-sky-300 border border-sky-500/40 text-[10px] font-bold cursor-pointer max-w-[125px]"
+                        title="Move this stop pin to another route"
+                      >
+                        <option value="">Move to Route...</option>
+                        {otherRoutes.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            Rte {r.routeNumber} - {r.routeTitle}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleDeleteStop(stop)}

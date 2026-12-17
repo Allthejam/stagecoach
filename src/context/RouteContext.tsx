@@ -90,6 +90,7 @@ interface RouteContextType {
   archivedRoutes: RouteAssessment[];
   archiveAndRenewRoute: (routeId: string) => void;
   addDriverAcknowledgement: (driverName: string, driverNumber?: string) => void;
+  moveStopToRoute: (stop: RouteStop, targetRouteId: string) => void;
   openStartSurveyModal: () => void;
   confirmAndStartLiveSurvey: (startCoords: [number, number], startLocationName?: string) => void;
   startLiveSurvey: () => void;
@@ -283,6 +284,7 @@ export function RouteProvider({ children }: { children: ReactNode }) {
   const hasVehicleStartedMovingRef = useRef<boolean>(false);
   const initialRoutePathBeforeSurveyRef = useRef<[number, number][] | null>(null);
   const currentRouteIdRef = useRef<string>(currentRouteId);
+  const surveyRouteIdRef = useRef<string | null>(null);
   const surveyStatusRef = useRef<SurveyStatus>(surveyStatus);
   const surveyAverageSpeedKphRef = useRef<number>(surveyAverageSpeedKph);
   const stationaryStartTimeRef = useRef<number | null>(null);
@@ -460,6 +462,13 @@ export function RouteProvider({ children }: { children: ReactNode }) {
   };
 
   const selectRoute = (id: string) => {
+    if (
+      (surveyStatusRef.current === 'recording' || surveyStatusRef.current === 'paused') &&
+      id !== currentRouteIdRef.current
+    ) {
+      showToast('Finish or Cancel your active live survey before switching routes');
+      return;
+    }
     setCurrentRouteId(id);
     const target = routes.find((r) => r.id === id);
     if (target) {
@@ -683,6 +692,7 @@ export function RouteProvider({ children }: { children: ReactNode }) {
     hasVehicleStartedMovingRef.current = false;
 
     setSurveyStatus('recording');
+    surveyRouteIdRef.current = currentRouteIdRef.current || currentRoute?.id || null;
     setIsGpsTracking(true);
     setGisToolMode('browse');
     setIsStartLocationModalOpen(false);
@@ -753,6 +763,7 @@ export function RouteProvider({ children }: { children: ReactNode }) {
       currentPauseLogRef.current = null;
     }
     setSurveyStatus('recording');
+    surveyRouteIdRef.current = currentRouteIdRef.current || currentRoute?.id || null;
     setIsGpsTracking(true);
     showToast('Survey Resumed — Corridor Tracing Active');
   };
@@ -774,6 +785,8 @@ export function RouteProvider({ children }: { children: ReactNode }) {
     }
 
     setSurveyStatus('completed');
+    setIsGpsTracking(false);
+    surveyRouteIdRef.current = null;
     resetStationaryDwell();
     
     // Save telemetry to current route
@@ -830,6 +843,8 @@ export function RouteProvider({ children }: { children: ReactNode }) {
 
   const resetLiveSurvey = () => {
     setSurveyStatus('idle');
+    setIsGpsTracking(false);
+    surveyRouteIdRef.current = null;
     setHasVehicleStartedMoving(false);
     hasVehicleStartedMovingRef.current = false;
     initialStartCoordRef.current = null;
@@ -859,8 +874,12 @@ export function RouteProvider({ children }: { children: ReactNode }) {
     const speedMph = (speedMps !== null && speedMps !== undefined && speedMps >= 0) ? mpsToMph(speedMps) : 0;
     setSurveyCurrentSpeedMph(speedMph);
 
-    // Only record breadcrumbs into the route corridor if survey is active/recording
-    if (surveyStatusRef.current === 'recording') {
+    // Only record breadcrumbs into the route corridor if survey is active/recording on its owning route
+    const activeId = currentRouteIdRef.current;
+    if (
+      surveyStatusRef.current === 'recording' &&
+      (!surveyRouteIdRef.current || surveyRouteIdRef.current === activeId)
+    ) {
       // Check if vehicle has departed / started moving from starting stance
       if (!hasVehicleStartedMovingRef.current) {
         const startPoint = initialStartCoordRef.current || lastRecordedCoordRef.current;
@@ -1133,6 +1152,60 @@ export function RouteProvider({ children }: { children: ReactNode }) {
     showToast(`Archived previous RRA & created new annual Draft for Route ${target.routeNumber}`);
   };
 
+  const moveStopToRoute = (stop: RouteStop, targetRouteId: string) => {
+    const sourceId = currentRouteIdRef.current || currentRoute?.id;
+    if (!sourceId || !targetRouteId || sourceId === targetRouteId) return;
+
+    const targetRouteObj = routes.find((r) => r.id === targetRouteId);
+    if (!targetRouteObj) return;
+
+    setRoutes((prev) =>
+      prev.map((r) => {
+        if (r.id === sourceId) {
+          const remainingStops = r.stops
+            .filter((s) => s.id !== stop.id)
+            .map((s, idx) => ({ ...s, order: idx + 1 }));
+          const estTime = calculateEstimatedRunningTime(
+            r.totalDistanceKm,
+            remainingStops,
+            r.averageSpeedKph || 22
+          );
+          const updatedSource: RouteAssessment = {
+            ...r,
+            stops: remainingStops,
+            estimatedRunningTimeMin: estTime,
+            updatedAt: new Date().toISOString(),
+          };
+          saveRoute(updatedSource);
+          return updatedSource;
+        }
+        if (r.id === targetRouteId) {
+          const nextStop: RouteStop = {
+            ...stop,
+            order: r.stops.length + 1,
+          };
+          const nextStops = [...r.stops, nextStop];
+          const estTime = calculateEstimatedRunningTime(
+            r.totalDistanceKm,
+            nextStops,
+            r.averageSpeedKph || 22
+          );
+          const updatedTarget: RouteAssessment = {
+            ...r,
+            stops: nextStops,
+            estimatedRunningTimeMin: estTime,
+            updatedAt: new Date().toISOString(),
+          };
+          saveRoute(updatedTarget);
+          return updatedTarget;
+        }
+        return r;
+      })
+    );
+
+    showToast(`Moved "${stop.name}" to Route ${targetRouteObj.routeNumber} (${targetRouteObj.routeTitle})`);
+  };
+
   const addDriverAcknowledgement = (driverName: string, driverNumber?: string) => {
     if (!currentRoute || !driverName.trim()) return;
     const entry = {
@@ -1202,6 +1275,7 @@ export function RouteProvider({ children }: { children: ReactNode }) {
         archivedRoutes,
         archiveAndRenewRoute,
         addDriverAcknowledgement,
+        moveStopToRoute,
         openStartSurveyModal,
         confirmAndStartLiveSurvey,
         startLiveSurvey,
