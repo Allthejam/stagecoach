@@ -72,6 +72,11 @@ export default function HazardDetailModal() {
   const [controlMeasures, setControlMeasures] = useState('');
   const [speedLimitMph, setSpeedLimitMph] = useState<string>('');
   const [weightLimitTonnes, setWeightLimitTonnes] = useState<string>('');
+  const [maxVehicleLengthM, setMaxVehicleLengthM] = useState<string>('');
+  const [maxVehicleWidthM, setMaxVehicleWidthM] = useState<string>('');
+  const [maxVehicleHeightM, setMaxVehicleHeightM] = useState<string>('');
+  const [alarpConfirmed, setAlarpConfirmed] = useState<boolean>(false);
+  const [alarpJustification, setAlarpJustification] = useState<string>('');
   const [assessorNotes, setAssessorNotes] = useState('');
   const [prohibitDoubleDeck, setProhibitDoubleDeck] = useState(false);
   const [prohibitCoach, setProhibitCoach] = useState(false);
@@ -97,6 +102,11 @@ export default function HazardDetailModal() {
     setControlMeasures(h.controlMeasures || h.controlMeasure || '');
     setSpeedLimitMph(h.speedLimitMph !== undefined ? String(h.speedLimitMph) : '');
     setWeightLimitTonnes(h.weightLimitTonnes !== undefined ? String(h.weightLimitTonnes) : '');
+    setMaxVehicleLengthM(h.maxVehicleLengthM !== undefined ? String(h.maxVehicleLengthM) : '');
+    setMaxVehicleWidthM(h.maxVehicleWidthM !== undefined ? String(h.maxVehicleWidthM) : '');
+    setMaxVehicleHeightM(h.maxVehicleHeightM !== undefined ? String(h.maxVehicleHeightM) : '');
+    setAlarpConfirmed(Boolean(h.alarpConfirmed));
+    setAlarpJustification(h.alarpJustification || '');
     setAssessorNotes(h.assessorNotes || '');
     setProhibitDoubleDeck(Boolean(h.vehicleRestrictions?.some((r) => r.includes('Double Deck'))));
     setProhibitCoach(Boolean(h.vehicleRestrictions?.some((r) => r.includes('Coach'))));
@@ -155,6 +165,11 @@ export default function HazardDetailModal() {
       controlMeasure: controlMeasures.trim() || undefined,
       speedLimitMph: speedLimitMph.trim() !== '' ? Number(speedLimitMph) : undefined,
       weightLimitTonnes: weightLimitTonnes.trim() !== '' ? Number(weightLimitTonnes) : undefined,
+      maxVehicleHeightM: maxVehicleHeightM.trim() !== '' ? Number(maxVehicleHeightM) : undefined,
+      maxVehicleWidthM: maxVehicleWidthM.trim() !== '' ? Number(maxVehicleWidthM) : undefined,
+      maxVehicleLengthM: maxVehicleLengthM.trim() !== '' ? Number(maxVehicleLengthM) : undefined,
+      alarpConfirmed,
+      alarpJustification: alarpJustification.trim() || undefined,
       vehicleRestrictions: restrictions.length > 0 ? restrictions : undefined,
       assessorNotes: assessorNotes.trim() || undefined,
       photos,
@@ -163,7 +178,7 @@ export default function HazardDetailModal() {
     const commitHazardEdit = (disableUnlimitedClearance: boolean) => {
       updateCurrentRoute((prev) => {
         const nextHazards = prev.hazards.map((h) => (h.id === updatedHazard.id ? updatedHazard : h));
-        const nextSuggested = detectAnyClearanceConflicts(nextHazards).suggestedLimits;
+        const nextSuggested = detectAnyClearanceConflicts(nextHazards, prev.escapeRoutes || []).suggestedLimits;
         return {
           ...prev,
           hazards: nextHazards,
@@ -391,10 +406,10 @@ export default function HazardDetailModal() {
 
             {/* Initial & Residual 5x5 Scores */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+              <div className="p-3 bg-red-50/60 rounded-xl border border-red-200 space-y-2">
                 <div className="flex items-center justify-between text-xs font-bold">
-                  <span>Initial Risk (5×5)</span>
-                  <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-800">{initialScore}</span>
+                  <span className="text-red-800">1. Risk With No Control Measures</span>
+                  <span className="px-2 py-0.5 rounded bg-red-100 text-red-900">{initialScore}/25</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <label>
@@ -422,8 +437,8 @@ export default function HazardDetailModal() {
 
               <div className="p-3 bg-emerald-50/50 rounded-xl border border-emerald-200 space-y-2">
                 <div className="flex items-center justify-between text-xs font-bold">
-                  <span>Residual Risk (5×5)</span>
-                  <span className={`px-2 py-0.5 rounded ${residualRisk.badgeClass}`}>{residualScore}</span>
+                  <span className="text-emerald-800">2. Risk After Controls (Residual)</span>
+                  <span className={`px-2 py-0.5 rounded ${residualRisk.badgeClass}`}>{residualScore}/25</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <label>
@@ -460,6 +475,33 @@ export default function HazardDetailModal() {
                 value={controlMeasures}
                 onChange={(e) => setControlMeasures(e.target.value)}
                 className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-stagecoach-blue focus:outline-none text-xs sm:text-sm"
+              />
+            </div>
+
+            {/* ALARP Confirmation */}
+            <div className={`p-3 rounded-xl border space-y-2 ${alarpConfirmed ? 'bg-emerald-50 border-emerald-300' : 'bg-amber-50 border-amber-300'}`}>
+              <label className="flex items-start space-x-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={alarpConfirmed}
+                  onChange={(e) => setAlarpConfirmed(e.target.checked)}
+                  className="w-4 h-4 mt-0.5 rounded text-emerald-600"
+                />
+                <div>
+                  <span className="text-xs font-black text-slate-900 block">
+                    Confirm ALARP (As Low As Reasonably Practicable)
+                  </span>
+                  <span className="text-[11px] text-slate-600">
+                    Confirm residual risk is reduced as low as reasonably practicable with these controls.
+                  </span>
+                </div>
+              </label>
+              <input
+                type="text"
+                value={alarpJustification}
+                onChange={(e) => setAlarpJustification(e.target.value)}
+                placeholder="ALARP justification (optional)..."
+                className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-xs"
               />
             </div>
 
@@ -512,6 +554,53 @@ export default function HazardDetailModal() {
                   />
                   <span className="font-semibold">Prohibit Long Coaches (15m)</span>
                 </label>
+
+                <div className="pt-2 border-t border-slate-200 space-y-1.5">
+                  <span className="block text-[10px] font-black text-slate-600 uppercase">
+                    Route Bottleneck Limits (Caps Entire Route)
+                  </span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <label>
+                      <span className="text-[10px] text-slate-500 block">Max Len (m)</span>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="6"
+                        max="18"
+                        placeholder="11.0"
+                        value={maxVehicleLengthM}
+                        onChange={(e) => setMaxVehicleLengthM(e.target.value)}
+                        className="w-full px-2 py-1 border border-slate-300 rounded-lg text-xs"
+                      />
+                    </label>
+                    <label>
+                      <span className="text-[10px] text-slate-500 block">Max Wid (m)</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="2.0"
+                        max="2.6"
+                        placeholder="2.35"
+                        value={maxVehicleWidthM}
+                        onChange={(e) => setMaxVehicleWidthM(e.target.value)}
+                        className="w-full px-2 py-1 border border-slate-300 rounded-lg text-xs"
+                      />
+                    </label>
+                    <label>
+                      <span className="text-[10px] text-slate-500 block">Max Hgt (m)</span>
+                      <input
+                        type="number"
+                        step="0.05"
+                        min="2.5"
+                        max="4.6"
+                        placeholder="3.5"
+                        value={maxVehicleHeightM}
+                        onChange={(e) => setMaxVehicleHeightM(e.target.value)}
+                        className="w-full px-2 py-1 border border-slate-300 rounded-lg text-xs"
+                      />
+                    </label>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -618,23 +707,23 @@ export default function HazardDetailModal() {
 
             {/* 5x5 HSE Risk Matrix Comparison */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+              <div className="p-3.5 bg-red-50/60 rounded-xl border border-red-200">
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-bold text-slate-600 uppercase">Initial Inherent Risk</span>
-                  <span className="text-xs font-extrabold px-2 py-0.5 rounded bg-slate-200 text-slate-800">
+                  <span className="text-xs font-bold text-red-800 uppercase">1. Risk With No Control Measures</span>
+                  <span className="text-xs font-extrabold px-2 py-0.5 rounded bg-red-100 text-red-900">
                     Score: {hazard.initialScore}
                   </span>
                 </div>
                 <div className="text-xs text-slate-600 space-y-1">
                   <div>Severity: <span className="font-semibold text-slate-900">{hazard.severity}/5</span></div>
                   <div>Likelihood: <span className="font-semibold text-slate-900">{hazard.likelihood}/5</span></div>
-                  <div className="text-[11px] text-slate-500 italic">Pre-control operational baseline</div>
+                  <div className="text-[11px] text-red-700/80 italic">Unmitigated baseline (no controls)</div>
                 </div>
               </div>
 
               <div className={`p-3.5 rounded-xl border ${residualRisk.bgClass} ${residualRisk.borderClass}`}>
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-bold text-slate-900 uppercase">Residual Controlled Risk</span>
+                  <span className="text-xs font-bold text-slate-900 uppercase">2. Risk After Controls (Residual)</span>
                   <span className={`text-xs font-extrabold px-2 py-0.5 rounded ${residualRisk.badgeClass}`}>
                     Score: {hazard.residualScore}
                   </span>
@@ -642,10 +731,35 @@ export default function HazardDetailModal() {
                 <div className="text-xs text-slate-700 space-y-1">
                   <div>Residual Severity: <span className="font-semibold text-slate-900">{hazard.residualSeverity}/5</span></div>
                   <div>Residual Likelihood: <span className="font-semibold text-slate-900">{hazard.residualLikelihood}/5</span></div>
-                  <div className="text-[11px] font-semibold text-slate-800">{residualRisk.label}</div>
+                  <div className="flex items-center justify-between pt-0.5">
+                    <span className="text-[11px] font-semibold text-slate-800">{residualRisk.label}</span>
+                    <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                      hazard.alarpConfirmed
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-amber-200 text-amber-900'
+                    }`}>
+                      {hazard.alarpConfirmed ? '✓ ALARP Confirmed' : 'ALARP Pending'}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
+
+            {hazard.alarpJustification && (
+              <div className="p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl text-xs text-emerald-900">
+                <strong className="uppercase text-[10px] block text-emerald-700">ALARP Justification:</strong>
+                {hazard.alarpJustification}
+              </div>
+            )}
+
+            {(hazard.maxVehicleLengthM || hazard.maxVehicleWidthM || hazard.maxVehicleHeightM) && (
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-950 flex flex-wrap gap-2 items-center">
+                <strong className="text-[10px] uppercase tracking-wider text-amber-800">Route Bottleneck Limits:</strong>
+                {hazard.maxVehicleLengthM && <span className="px-2 py-0.5 rounded bg-white border border-amber-300 font-bold">Max Length: {hazard.maxVehicleLengthM}m</span>}
+                {hazard.maxVehicleWidthM && <span className="px-2 py-0.5 rounded bg-white border border-amber-300 font-bold">Max Width: {hazard.maxVehicleWidthM}m</span>}
+                {hazard.maxVehicleHeightM && <span className="px-2 py-0.5 rounded bg-white border border-amber-300 font-bold">Max Height: {hazard.maxVehicleHeightM}m</span>}
+              </div>
+            )}
 
             {/* Control Measures */}
             <div>

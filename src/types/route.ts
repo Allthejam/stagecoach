@@ -72,6 +72,11 @@ export interface HazardObservation {
   controlMeasure?: string;
   speedLimitMph?: number;
   weightLimitTonnes?: number;
+  maxVehicleHeightM?: number;
+  maxVehicleWidthM?: number;
+  maxVehicleLengthM?: number;
+  alarpConfirmed?: boolean;
+  alarpJustification?: string;
   vehicleRestrictions?: string[];
   photos?: string[];
   assessorNotes?: string;
@@ -153,9 +158,15 @@ export interface EscapeRoute {
   pathCoordinates: [number, number][];
   distanceKm: number;
   estimatedExtraMinutes: number;
+  maxVehicleHeightM?: number;
+  maxVehicleWidthM?: number;
+  maxVehicleLengthM?: number;
+  weightLimitTonnes?: number;
   notes?: string;
   createdAt: string;
 }
+
+export type AlternativeRoute = EscapeRoute;
 
 export interface RouteRevisionEntry {
   id: string;

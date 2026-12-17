@@ -1,4 +1,4 @@
-import { RouteStop, HazardObservation, VehicleRestrictions } from '@/types/route';
+import { RouteStop, HazardObservation, VehicleRestrictions, EscapeRoute } from '@/types/route';
 
 /**
  * Calculates Great-Circle distance between two coordinates in Kilometres (Haversine formula)
@@ -234,11 +234,116 @@ export function evaluateFleetCompatibility(
   };
 }
 
+export interface RouteBottleneckSummary {
+  maxHeightM: number | null;
+  heightSource: string | null;
+  maxWidthM: number | null;
+  widthSource: string | null;
+  maxLengthM: number | null;
+  lengthSource: string | null;
+  maxWeightTonnes: number | null;
+  weightSource: string | null;
+  hasBottleneck: boolean;
+  summaryItems: string[];
+}
+
 /**
- * Checks whether logged hazards conflict with setting Road Clearance to "ANY (No Limits)"
+ * Weakest-Link Bottleneck Calculator:
+ * Computes the strictest dimensional & weight ceiling across ALL hazards on the main route
+ * AND all Alternative Routes. Any single tight point caps the entire fixed route.
+ */
+export function calculateRouteBottleneckLimits(
+  hazards: HazardObservation[],
+  alternativeRoutes: EscapeRoute[] = []
+): RouteBottleneckSummary {
+  let maxHeightM: number | null = null;
+  let heightSource: string | null = null;
+  let maxWidthM: number | null = null;
+  let widthSource: string | null = null;
+  let maxLengthM: number | null = null;
+  let lengthSource: string | null = null;
+  let maxWeightTonnes: number | null = null;
+  let weightSource: string | null = null;
+
+  const applyLimit = (
+    val: number | undefined,
+    sourceLabel: string,
+    current: number | null,
+    setVal: (v: number, s: string) => void
+  ) => {
+    if (typeof val === 'number' && val > 0 && (current === null || val < current)) {
+      setVal(val, sourceLabel);
+    }
+  };
+
+  hazards.forEach((h) => {
+    const label = `Hazard: ${h.title} (${h.locationName || 'Route'})`;
+    applyLimit(h.maxVehicleHeightM, label, maxHeightM, (v, s) => {
+      maxHeightM = v;
+      heightSource = s;
+    });
+    applyLimit(h.maxVehicleWidthM, label, maxWidthM, (v, s) => {
+      maxWidthM = v;
+      widthSource = s;
+    });
+    applyLimit(h.maxVehicleLengthM, label, maxLengthM, (v, s) => {
+      maxLengthM = v;
+      lengthSource = s;
+    });
+    applyLimit(h.weightLimitTonnes, label, maxWeightTonnes, (v, s) => {
+      maxWeightTonnes = v;
+      weightSource = s;
+    });
+  });
+
+  alternativeRoutes.forEach((alt) => {
+    const label = `Alternative Route: ${alt.name}`;
+    applyLimit(alt.maxVehicleHeightM, label, maxHeightM, (v, s) => {
+      maxHeightM = v;
+      heightSource = s;
+    });
+    applyLimit(alt.maxVehicleWidthM, label, maxWidthM, (v, s) => {
+      maxWidthM = v;
+      widthSource = s;
+    });
+    applyLimit(alt.maxVehicleLengthM, label, maxLengthM, (v, s) => {
+      maxLengthM = v;
+      lengthSource = s;
+    });
+    applyLimit(alt.weightLimitTonnes, label, maxWeightTonnes, (v, s) => {
+      maxWeightTonnes = v;
+      weightSource = s;
+    });
+  });
+
+  const summaryItems: string[] = [];
+  if (maxHeightM !== null && heightSource) summaryItems.push(`Max Height ${maxHeightM}m (${heightSource})`);
+  if (maxWidthM !== null && widthSource) summaryItems.push(`Max Width ${maxWidthM}m (${widthSource})`);
+  if (maxLengthM !== null && lengthSource) summaryItems.push(`Max Length ${maxLengthM}m (${lengthSource})`);
+  if (maxWeightTonnes !== null && weightSource) summaryItems.push(`Max Weight ${maxWeightTonnes}t (${weightSource})`);
+
+  return {
+    maxHeightM,
+    heightSource,
+    maxWidthM,
+    widthSource,
+    maxLengthM,
+    lengthSource,
+    maxWeightTonnes,
+    weightSource,
+    hasBottleneck: summaryItems.length > 0,
+    summaryItems,
+  };
+}
+
+/**
+ * Checks whether logged hazards or alternative routes conflict with setting Road Clearance to "ANY (No Limits)"
  * and calculates recommended safe dimensional limits if a conflict exists.
  */
-export function detectAnyClearanceConflicts(hazards: HazardObservation[]): {
+export function detectAnyClearanceConflicts(
+  hazards: HazardObservation[],
+  alternativeRoutes: EscapeRoute[] = []
+): {
   hasConflict: boolean;
   conflictReasons: string[];
   suggestedLimits: {
@@ -290,8 +395,39 @@ export function detectAnyClearanceConflicts(hazards: HazardObservation[]): {
       maxVehicleLengthM = Math.min(maxVehicleLengthM, 10.8);
     }
 
+    if (hazard.maxVehicleHeightM && hazard.maxVehicleHeightM > 0) {
+      conflictReasons.push(`"${hazard.title}" (${loc}): Max Height ${hazard.maxVehicleHeightM}m`);
+      maxVehicleHeightM = Math.min(maxVehicleHeightM, hazard.maxVehicleHeightM);
+    }
+    if (hazard.maxVehicleWidthM && hazard.maxVehicleWidthM > 0) {
+      conflictReasons.push(`"${hazard.title}" (${loc}): Max Width ${hazard.maxVehicleWidthM}m`);
+      maxVehicleWidthM = Math.min(maxVehicleWidthM, hazard.maxVehicleWidthM);
+    }
+    if (hazard.maxVehicleLengthM && hazard.maxVehicleLengthM > 0) {
+      conflictReasons.push(`"${hazard.title}" (${loc}): Max Length ${hazard.maxVehicleLengthM}m`);
+      maxVehicleLengthM = Math.min(maxVehicleLengthM, hazard.maxVehicleLengthM);
+    }
+
     if (hazard.category === 'Turning Area (Reversing)' || hazard.category === 'Tight Turning Radius') {
       minTurningRadiusM = Math.min(minTurningRadiusM, 10.5);
+    }
+  });
+
+  alternativeRoutes.forEach((alt) => {
+    if (alt.maxVehicleHeightM && alt.maxVehicleHeightM > 0) {
+      conflictReasons.push(`Alternative Route "${alt.name}": Max Height ${alt.maxVehicleHeightM}m`);
+      maxVehicleHeightM = Math.min(maxVehicleHeightM, alt.maxVehicleHeightM);
+    }
+    if (alt.maxVehicleWidthM && alt.maxVehicleWidthM > 0) {
+      conflictReasons.push(`Alternative Route "${alt.name}": Max Width ${alt.maxVehicleWidthM}m`);
+      maxVehicleWidthM = Math.min(maxVehicleWidthM, alt.maxVehicleWidthM);
+    }
+    if (alt.maxVehicleLengthM && alt.maxVehicleLengthM > 0) {
+      conflictReasons.push(`Alternative Route "${alt.name}": Max Length ${alt.maxVehicleLengthM}m`);
+      maxVehicleLengthM = Math.min(maxVehicleLengthM, alt.maxVehicleLengthM);
+    }
+    if (alt.weightLimitTonnes && alt.weightLimitTonnes > 0) {
+      conflictReasons.push(`Alternative Route "${alt.name}": Weight limit ${alt.weightLimitTonnes}t`);
     }
   });
 

@@ -87,7 +87,11 @@ export default function LeafletMap() {
   const [isSearchingLocation, setIsSearchingLocation] = useState(false);
   const [stretchStartCoord, setStretchStartCoord] = useState<[number, number] | null>(null);
   const [escapeWaypoints, setEscapeWaypoints] = useState<[number, number][]>([]);
-  const [escapeRouteName, setEscapeRouteName] = useState('Emergency Road-Closure Diversion');
+  const [escapeRouteName, setEscapeRouteName] = useState('Alternative Diversion Route');
+  const [altMaxLengthM, setAltMaxLengthM] = useState<string>('');
+  const [altMaxWidthM, setAltMaxWidthM] = useState<string>('');
+  const [altMaxHeightM, setAltMaxHeightM] = useState<string>('');
+  const [altMaxWeightT, setAltMaxWeightT] = useState<string>('');
   const [isRoutingEscape, setIsRoutingEscape] = useState(false);
   const [isDrivingEscapeRoute, setIsDrivingEscapeRoute] = useState(false);
   const [editingEscapeRouteId, setEditingEscapeRouteId] = useState<string | null>(null);
@@ -107,7 +111,11 @@ export default function LeafletMap() {
       handles.push(pts[pts.length - 1]);
     }
     setEditingEscapeRouteId(escape.id);
-    setEscapeRouteName(escape.name || 'Emergency Road-Closure Diversion');
+    setEscapeRouteName(escape.name || 'Alternative Diversion Route');
+    setAltMaxLengthM(escape.maxVehicleLengthM !== undefined ? String(escape.maxVehicleLengthM) : '');
+    setAltMaxWidthM(escape.maxVehicleWidthM !== undefined ? String(escape.maxVehicleWidthM) : '');
+    setAltMaxHeightM(escape.maxVehicleHeightM !== undefined ? String(escape.maxVehicleHeightM) : '');
+    setAltMaxWeightT(escape.weightLimitTonnes !== undefined ? String(escape.weightLimitTonnes) : '');
     setEscapeWaypoints(handles);
     setGisToolMode('draw_escape_route');
     showToast(`Editing "${escape.name}" — drag yellow numbered pins to move Start, Via, or End points`);
@@ -115,8 +123,8 @@ export default function LeafletMap() {
 
   const confirmRemoveEscapeRoute = (escape: EscapeRoute) => {
     showConfirmModal({
-      title: `Remove Escape Route "${escape.name}"?`,
-      message: 'This will remove this yellow diversion line from the route map.',
+      title: `Remove Alternative Route "${escape.name}"?`,
+      message: 'This will remove this yellow alternative diversion line from the route map.',
       confirmText: 'Remove',
       isDestructive: true,
       onConfirm: () => {
@@ -129,7 +137,7 @@ export default function LeafletMap() {
           setEscapeWaypoints([]);
           setGisToolMode('browse');
         }
-        showToast(`Removed escape route "${escape.name}"`);
+        showToast(`Removed alternative route "${escape.name}"`);
       },
     });
   };
@@ -266,11 +274,15 @@ export default function LeafletMap() {
 
     const newEscape: EscapeRoute = {
       id: editingEscapeRouteId || `esc-${Date.now().toString(36)}`,
-      name: escapeRouteName.trim() || `Escape Route #${(currentRoute.escapeRoutes?.length || 0) + 1}`,
-      reason: 'Road Closure / Emergency Diversion',
+      name: escapeRouteName.trim() || `Alternative Route #${(currentRoute.escapeRoutes?.length || 0) + 1}`,
+      reason: 'Road Closure / Alternative Diversion',
       pathCoordinates: finalCoords,
       distanceKm,
       estimatedExtraMinutes: estMinutes,
+      maxVehicleLengthM: altMaxLengthM.trim() !== '' ? Number(altMaxLengthM) : undefined,
+      maxVehicleWidthM: altMaxWidthM.trim() !== '' ? Number(altMaxWidthM) : undefined,
+      maxVehicleHeightM: altMaxHeightM.trim() !== '' ? Number(altMaxHeightM) : undefined,
+      weightLimitTonnes: altMaxWeightT.trim() !== '' ? Number(altMaxWeightT) : undefined,
       createdAt: new Date().toISOString(),
     };
 
@@ -288,10 +300,14 @@ export default function LeafletMap() {
     const wasEditing = Boolean(editingEscapeRouteId);
     setEditingEscapeRouteId(null);
     setEscapeWaypoints([]);
-    setEscapeRouteName('Emergency Road-Closure Diversion');
+    setEscapeRouteName('Alternative Diversion Route');
+    setAltMaxLengthM('');
+    setAltMaxWidthM('');
+    setAltMaxHeightM('');
+    setAltMaxWeightT('');
     setGisToolMode('browse');
     showToast(
-      `🟨 ${wasEditing ? 'Updated' : 'Saved'} Yellow Escape Route "${newEscape.name}" (${distanceKm} km, ~${estMinutes} min)`
+      `🟨 ${wasEditing ? 'Updated' : 'Saved'} Yellow Alternative Route "${newEscape.name}" (${distanceKm} km, ~${estMinutes} min)`
     );
   };
 
@@ -1463,10 +1479,10 @@ export default function LeafletMap() {
                     ? 'bg-yellow-400 text-slate-950 shadow ring-2 ring-yellow-300'
                     : 'bg-yellow-50 text-amber-900 border border-yellow-300 hover:bg-yellow-100'
                 }`}
-                title="Add an alternative yellow escape/diversion route for road closures"
+                title="Add a yellow alternative diversion route for road closures"
               >
                 <span>🟨</span>
-                <span>+ Escape Route</span>
+                <span>+ Alternative Route</span>
               </button>
             </div>
 
@@ -1508,35 +1524,36 @@ export default function LeafletMap() {
           </div>
         )}
 
-        {/* Yellow Escape / Diversion Route Builder Bar */}
+        {/* Yellow Alternative / Diversion Route Builder Bar */}
         {gisToolMode === 'draw_escape_route' && currentRoute && (
-          <div className="bg-yellow-50 border-2 border-yellow-400 rounded-2xl p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
-              <span className="text-xs font-black text-amber-950 uppercase tracking-wider">
-                🟨 Escape Route Builder:
-              </span>
-              <input
-                type="text"
-                value={escapeRouteName}
-                onChange={(e) => setEscapeRouteName(e.target.value)}
-                placeholder="Diversion name (e.g. A9 Closure via Village)"
-                className="px-3 py-1.5 text-xs font-bold bg-white border border-yellow-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-500 flex-1 min-w-[200px]"
-              />
-            </div>
+          <div className="bg-yellow-50 border-2 border-yellow-400 rounded-2xl p-3.5 shadow-sm space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+                <span className="text-xs font-black text-amber-950 uppercase tracking-wider">
+                  🟨 Alternative Route Builder:
+                </span>
+                <input
+                  type="text"
+                  value={escapeRouteName}
+                  onChange={(e) => setEscapeRouteName(e.target.value)}
+                  placeholder="Alternative route name (e.g. A9 Closure via Village)"
+                  className="px-3 py-1.5 text-xs font-bold bg-white border border-yellow-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-500 flex-1 min-w-[200px]"
+                />
+              </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleStartDriveEscapeRoute}
-                className={`px-3.5 py-1.5 font-black text-xs rounded-xl border shadow-sm transition cursor-pointer flex items-center space-x-1.5 ${
-                  isDrivingEscapeRoute
-                    ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-emerald-600 animate-pulse'
-                    : 'bg-slate-900 hover:bg-slate-800 text-yellow-300 border-slate-700'
-                }`}
-                title="Drive the diversion route with live GPS to record it in yellow"
-              >
-                <span>{isDrivingEscapeRoute ? `🚗 Recording (${escapeWaypoints.length} pts) — Tap to Pause` : '🚗 Drive Escape Route (GPS)'}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleStartDriveEscapeRoute}
+                  className={`px-3.5 py-1.5 font-black text-xs rounded-xl border shadow-sm transition cursor-pointer flex items-center space-x-1.5 ${
+                    isDrivingEscapeRoute
+                      ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-emerald-600 animate-pulse'
+                      : 'bg-slate-900 hover:bg-slate-800 text-yellow-300 border-slate-700'
+                  }`}
+                  title="Drive the alternative route with live GPS to record it in yellow"
+                >
+                  <span>{isDrivingEscapeRoute ? `🚗 Recording (${escapeWaypoints.length} pts) — Tap to Pause` : '🚗 Drive Alternative Route (GPS)'}</span>
+                </button>
 
               <button
                 type="button"
@@ -1577,17 +1594,63 @@ export default function LeafletMap() {
               >
                 Cancel
               </button>
+              </div>
+            </div>
+
+            {/* Optional Alternative Route Bottleneck Limits */}
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-yellow-200 text-[11px]">
+              <span className="font-black text-amber-900 uppercase">Alternative Route Limits (Caps Whole Fixed Route):</span>
+              <input
+                type="number"
+                step="0.1"
+                min="6"
+                max="18"
+                placeholder="Max Len (m)"
+                value={altMaxLengthM}
+                onChange={(e) => setAltMaxLengthM(e.target.value)}
+                className="w-24 px-2 py-1 bg-white border border-yellow-300 rounded-lg text-xs"
+              />
+              <input
+                type="number"
+                step="0.01"
+                min="2.0"
+                max="2.6"
+                placeholder="Max Wid (m)"
+                value={altMaxWidthM}
+                onChange={(e) => setAltMaxWidthM(e.target.value)}
+                className="w-24 px-2 py-1 bg-white border border-yellow-300 rounded-lg text-xs"
+              />
+              <input
+                type="number"
+                step="0.05"
+                min="2.5"
+                max="4.6"
+                placeholder="Max Hgt (m)"
+                value={altMaxHeightM}
+                onChange={(e) => setAltMaxHeightM(e.target.value)}
+                className="w-24 px-2 py-1 bg-white border border-yellow-300 rounded-lg text-xs"
+              />
+              <input
+                type="number"
+                step="0.5"
+                min="1"
+                max="60"
+                placeholder="Max Wt (t)"
+                value={altMaxWeightT}
+                onChange={(e) => setAltMaxWeightT(e.target.value)}
+                className="w-24 px-2 py-1 bg-white border border-yellow-300 rounded-lg text-xs"
+              />
             </div>
           </div>
         )}
 
-        {/* Saved Escape Routes Quick-Manage Strip */}
+        {/* Saved Alternative Routes Quick-Manage Strip */}
         {(surveyStatus === 'idle' || surveyStatus === 'completed') &&
           currentRoute?.escapeRoutes &&
           currentRoute.escapeRoutes.length > 0 && (
             <div className="bg-amber-50/80 border border-amber-200 rounded-2xl px-4 py-2.5 flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-black uppercase tracking-wider text-amber-900 mr-1">
-                🟨 Escape Routes:
+                🟨 Alternative Routes:
               </span>
               {currentRoute.escapeRoutes.map((esc) => (
                 <div
@@ -1596,7 +1659,9 @@ export default function LeafletMap() {
                 >
                   <span className="font-bold text-slate-900">{esc.name}</span>
                   <span className="text-[10px] font-mono text-slate-500">
-                    ({esc.distanceKm} km)
+                    ({esc.distanceKm} km
+                    {esc.maxVehicleLengthM ? ` • ≤${esc.maxVehicleLengthM}m` : ''}
+                    {esc.weightLimitTonnes ? ` • ≤${esc.weightLimitTonnes}t` : ''})
                   </span>
                   <button
                     type="button"

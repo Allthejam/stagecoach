@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useRouteContext } from '@/context/RouteContext';
 import { HazardObservation } from '@/types/route';
-import { getRiskLevel } from '@/lib/calculations';
+import { getRiskLevel, calculateRouteBottleneckLimits } from '@/lib/calculations';
 import RiskMatrix5x5 from './RiskMatrix5x5';
 import { 
   AlertTriangle, 
@@ -14,7 +14,9 @@ import {
   Filter, 
   Plus, 
   ExternalLink,
-  Trash2
+  Trash2,
+  CheckCircle2,
+  Ruler
 } from 'lucide-react';
 
 export default function HazardRegister() {
@@ -48,6 +50,25 @@ export default function HazardRegister() {
   });
 
   const categories = Array.from(new Set(hazards.map((h) => h.category)));
+  const alarpConfirmedCount = hazards.filter((h) => h.alarpConfirmed).length;
+  const bottleneck = calculateRouteBottleneckLimits(hazards, currentRoute.escapeRoutes || []);
+
+  const toggleHazardAlarp = (hazardId: string) => {
+    const target = hazards.find((h) => h.id === hazardId);
+    if (!target) return;
+    const nextVal = !target.alarpConfirmed;
+    updateCurrentRoute((prev) => ({
+      ...prev,
+      hazards: prev.hazards.map((h) =>
+        h.id === hazardId ? { ...h, alarpConfirmed: nextVal } : h
+      ),
+    }));
+    showToast(
+      nextVal
+        ? `Confirmed ALARP for "${target.title}"`
+        : `Marked "${target.title}" as ALARP Pending`
+    );
+  };
 
   const handleAddManualHazard = () => {
     // Default coordinate to center of route or first stop
@@ -83,6 +104,56 @@ export default function HazardRegister() {
           <Plus className="w-4 h-4 mr-1.5" />
           <span>Log New Hazard</span>
         </button>
+      </div>
+
+      {/* ALARP & Route-Wide Bottleneck Summary */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className={`p-4 rounded-2xl border flex items-center justify-between gap-3 ${
+          hazards.length > 0 && alarpConfirmedCount === hazards.length
+            ? 'bg-emerald-50 border-emerald-200'
+            : 'bg-amber-50 border-amber-200'
+        }`}>
+          <div>
+            <div className="text-[11px] font-black uppercase tracking-wider text-slate-600">
+              ALARP Verification (As Low As Reasonably Practicable)
+            </div>
+            <div className="text-sm sm:text-base font-black text-slate-900 mt-0.5">
+              {alarpConfirmedCount} / {hazards.length} Hazards ALARP Confirmed
+            </div>
+            <p className="text-xs text-slate-600 mt-0.5">
+              Every hazard must show Risk With No Controls → Risk After Controls and be ALARP confirmed.
+            </p>
+          </div>
+          <CheckCircle2 className={`w-8 h-8 shrink-0 ${
+            hazards.length > 0 && alarpConfirmedCount === hazards.length
+              ? 'text-emerald-600'
+              : 'text-amber-500'
+          }`} />
+        </div>
+
+        <div className={`p-4 rounded-2xl border flex items-start space-x-3 ${
+          bottleneck.hasBottleneck
+            ? 'bg-slate-900 text-white border-slate-800'
+            : 'bg-white border-slate-200 text-slate-800'
+        }`}>
+          <Ruler className={`w-6 h-6 shrink-0 mt-0.5 ${bottleneck.hasBottleneck ? 'text-stagecoach-amber' : 'text-slate-400'}`} />
+          <div className="min-w-0">
+            <div className={`text-[11px] font-black uppercase tracking-wider ${bottleneck.hasBottleneck ? 'text-stagecoach-amber' : 'text-slate-500'}`}>
+              Fixed-Route Bottleneck Ceiling (Includes Alternative Routes)
+            </div>
+            {bottleneck.hasBottleneck ? (
+              <ul className="text-xs space-y-0.5 mt-1 text-slate-200 font-semibold">
+                {bottleneck.summaryItems.map((item, idx) => (
+                  <li key={idx}>• {item}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-slate-500 mt-1">
+                No per-hazard or Alternative Route dimensional bottleneck limits set yet.
+              </p>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* 5x5 Matrix Card */}
@@ -150,9 +221,29 @@ export default function HazardRegister() {
                     <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
                       {h.category}
                     </span>
-                    <span className={`text-[11px] font-black px-2 py-0.5 rounded ${residualRisk.badgeClass}`}>
-                      Residual: {h.residualScore} ({residualRisk.level})
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => toggleHazardAlarp(h.id)}
+                      className={`text-[10px] font-black px-2 py-0.5 rounded-full cursor-pointer transition ${
+                        h.alarpConfirmed
+                          ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                          : 'bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200'
+                      }`}
+                    >
+                      {h.alarpConfirmed ? '✓ ALARP Confirmed' : 'Confirm ALARP'}
+                    </button>
+                  </div>
+
+                  {/* Two-Stage Risk Comparison Strip */}
+                  <div className="grid grid-cols-2 gap-2 mb-2.5 text-[11px]">
+                    <div className="bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
+                      <span className="text-[9px] font-bold uppercase text-red-700 block">No Controls</span>
+                      <strong className="text-red-900 font-black">{h.initialScore}/25</strong>
+                    </div>
+                    <div className={`border rounded-lg px-2.5 py-1.5 ${residualRisk.bgClass} ${residualRisk.borderClass}`}>
+                      <span className="text-[9px] font-bold uppercase text-slate-600 block">After Controls</span>
+                      <strong className="text-slate-900 font-black">{h.residualScore}/25 ({residualRisk.level})</strong>
+                    </div>
                   </div>
 
                   <h4 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">
@@ -206,6 +297,31 @@ export default function HazardRegister() {
                       {h.endLocationName ? ` → ${h.endLocationName}` : ''}
                     </span>
                   </div>
+
+                  {(h.maxVehicleLengthM || h.maxVehicleWidthM || h.maxVehicleHeightM || h.weightLimitTonnes) && (
+                    <div className="flex flex-wrap gap-1.5 mt-2 text-[10px] font-black">
+                      {h.maxVehicleLengthM && (
+                        <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-950 border border-amber-300">
+                          Max Len: {h.maxVehicleLengthM}m
+                        </span>
+                      )}
+                      {h.maxVehicleWidthM && (
+                        <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-950 border border-amber-300">
+                          Max Wid: {h.maxVehicleWidthM}m
+                        </span>
+                      )}
+                      {h.maxVehicleHeightM && (
+                        <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-950 border border-amber-300">
+                          Max Hgt: {h.maxVehicleHeightM}m
+                        </span>
+                      )}
+                      {h.weightLimitTonnes && (
+                        <span className="px-2 py-0.5 rounded bg-red-100 text-red-900 border border-red-300">
+                          Max Wt: {h.weightLimitTonnes}t
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   <div className="mt-3 bg-emerald-50/60 p-2.5 rounded-xl border border-emerald-100 text-xs text-slate-700">
                     <div className="flex items-center space-x-1 text-[10px] font-bold text-emerald-800 uppercase mb-0.5">

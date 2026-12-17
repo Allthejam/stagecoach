@@ -53,6 +53,11 @@ export default function AddHazardModal() {
   const [controlMeasures, setControlMeasures] = useState('');
   const [speedLimitMph, setSpeedLimitMph] = useState<number | ''>(20);
   const [weightLimitTonnes, setWeightLimitTonnes] = useState<number | ''>('');
+  const [maxVehicleLengthM, setMaxVehicleLengthM] = useState<number | ''>('');
+  const [maxVehicleWidthM, setMaxVehicleWidthM] = useState<number | ''>('');
+  const [maxVehicleHeightM, setMaxVehicleHeightM] = useState<number | ''>('');
+  const [alarpConfirmed, setAlarpConfirmed] = useState(false);
+  const [alarpJustification, setAlarpJustification] = useState('');
   const [assessorNotes, setAssessorNotes] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
   const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
@@ -80,6 +85,11 @@ export default function AddHazardModal() {
       setResidualLikelihood(1);
       setSpeedLimitMph(20);
       setWeightLimitTonnes('');
+      setMaxVehicleLengthM('');
+      setMaxVehicleWidthM('');
+      setMaxVehicleHeightM('');
+      setAlarpConfirmed(false);
+      setAlarpJustification('');
       setProhibitDoubleDeck(false);
       setProhibitCoach(false);
       setCoverageType(pendingEndCoords ? 'stretch' : 'point');
@@ -186,6 +196,11 @@ export default function AddHazardModal() {
       controlMeasures: controlMeasures.trim() || 'Standard defensive driving and adherence to speed limit.',
       speedLimitMph: speedLimitMph !== '' ? Number(speedLimitMph) : undefined,
       weightLimitTonnes: weightLimitTonnes !== '' ? Number(weightLimitTonnes) : undefined,
+      maxVehicleHeightM: maxVehicleHeightM !== '' ? Number(maxVehicleHeightM) : undefined,
+      maxVehicleWidthM: maxVehicleWidthM !== '' ? Number(maxVehicleWidthM) : undefined,
+      maxVehicleLengthM: maxVehicleLengthM !== '' ? Number(maxVehicleLengthM) : undefined,
+      alarpConfirmed,
+      alarpJustification: alarpJustification.trim() || undefined,
       vehicleRestrictions: restrictions.length > 0 ? restrictions : undefined,
       photos: photos,
       assessorNotes: assessorNotes.trim() || undefined,
@@ -195,7 +210,7 @@ export default function AddHazardModal() {
     const commitNewHazard = (disableUnlimitedClearance: boolean) => {
       updateCurrentRoute((prev) => {
         const nextHazards = [...prev.hazards, newHazard];
-        const nextSuggested = detectAnyClearanceConflicts(nextHazards).suggestedLimits;
+        const nextSuggested = detectAnyClearanceConflicts(nextHazards, prev.escapeRoutes || []).suggestedLimits;
         return {
           ...prev,
           hazards: nextHazards,
@@ -468,74 +483,96 @@ export default function AddHazardModal() {
 
           {/* 5x5 Matrix Scoring Grid */}
           <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase text-slate-700">5×5 Risk Matrix Assessment</span>
-              <span className={`text-xs font-black px-2.5 py-1 rounded-full ${residualRisk.badgeClass}`}>
-                Residual: {residualScore} ({residualRisk.level})
-              </span>
-            </div>
-
-            {/* Inherent Score Sliders */}
-            <div className="grid grid-cols-2 gap-3 bg-white p-3 rounded-lg border border-slate-200">
-              <div>
-                <div className="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
-                  <span>Inherent Severity</span>
-                  <span className="text-slate-900">{severity}/5</span>
-                </div>
-                <input
-                  type="range"
-                  min="1"
-                  max="5"
-                  value={severity}
-                  onChange={(e) => setSeverity(Number(e.target.value) as HazardSeverity)}
-                  className="w-full accent-red-600 cursor-pointer"
-                />
-              </div>
-              <div>
-                <div className="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
-                  <span>Inherent Likelihood</span>
-                  <span className="text-slate-900">{likelihood}/5</span>
-                </div>
-                <input
-                  type="range"
-                  min="1"
-                  max="5"
-                  value={likelihood}
-                  onChange={(e) => setLikelihood(Number(e.target.value) as HazardLikelihood)}
-                  className="w-full accent-red-600 cursor-pointer"
-                />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase text-slate-700">Two-Stage 5×5 Risk Assessment</span>
+              <div className="flex items-center space-x-2">
+                <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-red-100 text-red-800 border border-red-200">
+                  No Controls: {initialScore}
+                </span>
+                <span className="text-xs font-bold text-slate-400">→</span>
+                <span className={`text-xs font-black px-2.5 py-0.5 rounded-full ${residualRisk.badgeClass}`}>
+                  After Controls: {residualScore} ({residualRisk.level})
+                </span>
               </div>
             </div>
 
-            {/* Residual Score Sliders */}
-            <div className="grid grid-cols-2 gap-3 bg-white p-3 rounded-lg border border-slate-200">
-              <div>
-                <div className="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
-                  <span>Residual Severity</span>
-                  <span className="text-slate-900">{residualSeverity}/5</span>
-                </div>
-                <input
-                  type="range"
-                  min="1"
-                  max="5"
-                  value={residualSeverity}
-                  onChange={(e) => setResidualSeverity(Number(e.target.value) as HazardSeverity)}
-                  className="w-full accent-emerald-600 cursor-pointer"
-                />
+            {/* 1. Risk With No Control Measures */}
+            <div className="bg-white p-3 rounded-lg border border-red-200 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-black uppercase text-red-700">
+                  1. Risk With No Control Measures (Unmitigated)
+                </span>
+                <span className="text-[11px] font-black text-red-700">Score: {initialScore}/25</span>
               </div>
-              <div>
-                <div className="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
-                  <span>Residual Likelihood</span>
-                  <span className="text-slate-900">{residualLikelihood}/5</span>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <div className="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
+                    <span>Severity (No Controls)</span>
+                    <span className="text-slate-900">{severity}/5</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="1"
+                    max="5"
+                    value={severity}
+                    onChange={(e) => setSeverity(Number(e.target.value) as HazardSeverity)}
+                    className="w-full accent-red-600 cursor-pointer"
+                  />
                 </div>
-                <input
-                  type="range"
-                  min="1"
-                  max="5"
-                  value={residualLikelihood}
-                  onChange={(e) => setResidualLikelihood(Number(e.target.value) as HazardLikelihood)}
-                  className="w-full accent-emerald-600 cursor-pointer"
-                />
+                <div>
+                  <div className="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
+                    <span>Likelihood (No Controls)</span>
+                    <span className="text-slate-900">{likelihood}/5</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="1"
+                    max="5"
+                    value={likelihood}
+                    onChange={(e) => setLikelihood(Number(e.target.value) as HazardLikelihood)}
+                    className="w-full accent-red-600 cursor-pointer"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 2. Risk After Control Measures (ALARP) */}
+            <div className="bg-white p-3 rounded-lg border border-emerald-200 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-black uppercase text-emerald-700">
+                  2. Risk After Control Measures (Residual)
+                </span>
+                <span className="text-[11px] font-black text-emerald-700">Score: {residualScore}/25</span>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <div className="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
+                    <span>Residual Severity</span>
+                    <span className="text-slate-900">{residualSeverity}/5</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="1"
+                    max="5"
+                    value={residualSeverity}
+                    onChange={(e) => setResidualSeverity(Number(e.target.value) as HazardSeverity)}
+                    className="w-full accent-emerald-600 cursor-pointer"
+                  />
+                </div>
+                <div>
+                  <div className="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
+                    <span>Residual Likelihood</span>
+                    <span className="text-slate-900">{residualLikelihood}/5</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="1"
+                    max="5"
+                    value={residualLikelihood}
+                    onChange={(e) => setResidualLikelihood(Number(e.target.value) as HazardLikelihood)}
+                    className="w-full accent-emerald-600 cursor-pointer"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -552,6 +589,33 @@ export default function AddHazardModal() {
               value={controlMeasures}
               onChange={(e) => setControlMeasures(e.target.value)}
               className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-stagecoach-blue focus:outline-none text-xs sm:text-sm resize-none"
+            />
+          </div>
+
+          {/* ALARP Confirmation */}
+          <div className={`p-3 rounded-xl border space-y-2 ${alarpConfirmed ? 'bg-emerald-50 border-emerald-300' : 'bg-amber-50 border-amber-300'}`}>
+            <label className="flex items-start space-x-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={alarpConfirmed}
+                onChange={(e) => setAlarpConfirmed(e.target.checked)}
+                className="w-4 h-4 mt-0.5 rounded text-emerald-600 focus:ring-emerald-500"
+              />
+              <div>
+                <span className="text-xs font-black text-slate-900 block">
+                  Confirm ALARP (As Low As Reasonably Practicable)
+                </span>
+                <span className="text-[11px] text-slate-600">
+                  Confirm that with these control measures, residual risk is reduced as low as reasonably practicable.
+                </span>
+              </div>
+            </label>
+            <input
+              type="text"
+              placeholder="ALARP justification / why further reduction is not practicable (optional)"
+              value={alarpJustification}
+              onChange={(e) => setAlarpJustification(e.target.value)}
+              className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
             />
           </div>
 
@@ -642,6 +706,69 @@ export default function AddHazardModal() {
                 />
                 <span>Prohibit Coaches (15m)</span>
               </label>
+
+              <div className="pt-2 border-t border-slate-200 space-y-1.5">
+                <span className="block text-[10px] font-black text-slate-600 uppercase">
+                  Route Bottleneck Limits (Caps Entire Route)
+                </span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <div>
+                    <label className="text-[10px] text-slate-500 block">Max Len (m)</label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="6"
+                      max="18"
+                      placeholder="e.g. 11.0"
+                      value={maxVehicleLengthM}
+                      onChange={(e) => setMaxVehicleLengthM(e.target.value === '' ? '' : Number(e.target.value))}
+                      className="w-full px-2 py-1 border border-slate-300 rounded-lg text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 block">Max Wid (m)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="2.0"
+                      max="2.6"
+                      placeholder="e.g. 2.35"
+                      value={maxVehicleWidthM}
+                      onChange={(e) => setMaxVehicleWidthM(e.target.value === '' ? '' : Number(e.target.value))}
+                      className="w-full px-2 py-1 border border-slate-300 rounded-lg text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 block">Max Hgt (m)</label>
+                    <input
+                      type="number"
+                      step="0.05"
+                      min="2.5"
+                      max="4.6"
+                      placeholder="e.g. 3.5"
+                      value={maxVehicleHeightM}
+                      onChange={(e) => setMaxVehicleHeightM(e.target.value === '' ? '' : Number(e.target.value))}
+                      className="w-full px-2 py-1 border border-slate-300 rounded-lg text-xs"
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {[9.5, 10.8, 11.3, 12.9].map((len) => (
+                    <button
+                      key={len}
+                      type="button"
+                      onClick={() => setMaxVehicleLengthM(len)}
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
+                        maxVehicleLengthM === len
+                          ? 'bg-red-600 text-white border-red-700'
+                          : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                      }`}
+                    >
+                      ≤{len}m
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
 

@@ -363,11 +363,11 @@ export default function DriverFlashcard() {
           )}
         </div>
 
-        {/* Yellow Escape / Diversion Routes (Road Closures) */}
+        {/* Yellow Alternative / Diversion Routes (Road Closures) */}
         {(currentRoute.escapeRoutes && currentRoute.escapeRoutes.length > 0) && (
           <div className="print-avoid-break space-y-3 pt-4 border-t border-slate-800 print:border-slate-300">
             <h3 className="print-keep-with-next text-xs font-black uppercase tracking-wider text-yellow-400 print:text-amber-800">
-              🟨 Approved Escape / Diversion Routes ({currentRoute.escapeRoutes.length})
+              🟨 Approved Alternative / Diversion Routes ({currentRoute.escapeRoutes.length})
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 print:gap-2">
               {currentRoute.escapeRoutes.map((esc) => (
@@ -394,7 +394,7 @@ export default function DriverFlashcard() {
           <div className="space-y-1">
             <div className="text-slate-300 print:text-slate-950 font-bold">Stagecoach Operational Safety Standard Operating Procedure (SOP-401)</div>
             <div>Report new roadworks or hazards immediately to Depot Controller.</div>
-            <div>Scan QR code for live mobile route briefing & escape routes.</div>
+            <div>Scan QR code for live mobile route briefing & alternative routes.</div>
           </div>
           <div className="bg-white p-1.5 rounded-xl border border-slate-700 print:border-slate-900 shrink-0 flex flex-col items-center">
             <img src={qrImageUrl} alt="Route Flashcard QR" className="w-20 h-20" />
@@ -562,12 +562,12 @@ export default function DriverFlashcard() {
                   <ol className="space-y-2 list-decimal list-inside font-semibold text-slate-800">
                     <li>Open your phone camera and scan this QR code.</li>
                     <li>No login or password is required — it opens Route {currentRoute.routeNumber} directly.</li>
-                    <li>Read the hazards, vehicle clearance &amp; escape routes.</li>
+                    <li>Read the hazards, vehicle clearance &amp; alternative routes.</li>
                     <li>Enter your <strong>Full Name</strong> and <strong>Employee Number</strong> to sign &quot;Read &amp; Understood&quot;.</li>
                   </ol>
                   <div className="pt-2 border-t border-slate-200 text-xs text-slate-600 space-y-1">
                     <div>
-                      <strong>Logged Hazards:</strong> {hazards.length} • <strong>Stops:</strong> {stops.length} • <strong>Escape Routes:</strong> {(currentRoute.escapeRoutes || []).length}
+                      <strong>Logged Hazards:</strong> {hazards.length} • <strong>Stops:</strong> {stops.length} • <strong>Alternative Routes:</strong> {(currentRoute.escapeRoutes || []).length}
                     </div>
                     {vr?.notes && (
                       <div>

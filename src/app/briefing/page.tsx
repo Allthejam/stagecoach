@@ -184,7 +184,7 @@ function DriverBriefingContent() {
           <div className="bg-amber-500 text-slate-950 p-3.5 rounded-2xl font-bold flex items-start space-x-3">
             <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
             <p className="text-xs sm:text-sm font-extrabold leading-snug">
-              Review all hazards, cleared vehicles, and diversion routes below before signing &quot;Read &amp; Understood&quot;.
+              Review all hazards, cleared vehicles, and alternative routes below before signing &quot;Read &amp; Understood&quot;.
             </p>
           </div>
         </div>
@@ -447,7 +447,7 @@ function DriverBriefingContent() {
           {escapeRoutes.length > 0 && (
             <div className="pt-3 border-t border-slate-800 space-y-2">
               <h4 className="text-xs font-black uppercase tracking-wider text-yellow-400">
-                Approved Escape / Diversion Routes ({escapeRoutes.length})
+                Approved Alternative / Diversion Routes ({escapeRoutes.length})
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                 {escapeRoutes.map((esc) => (

@@ -93,7 +93,7 @@ export default function FullA4DossierModal() {
   const recommendedTypes = vr.recommendedVehicleTypes || [];
   const backupTypes = vr.backupVehicleTypes || [];
   const routeOverallRisk = calculateRouteOverallRisk(hazards, currentRoute.totalDistanceKm);
-  const anyConflicts = detectAnyClearanceConflicts(hazards);
+  const anyConflicts = detectAnyClearanceConflicts(hazards, escapeRoutes);
   const anyLabel = vr.unlimitedClearance && anyConflicts.hasConflict ? 'ANY*' : 'ANY';
 
   const handlePrintNow = () => {
@@ -260,12 +260,12 @@ export default function FullA4DossierModal() {
           {/* Dossier Contents Index */}
           <div className="border border-slate-200 rounded-2xl p-5 bg-slate-50 text-xs space-y-1.5">
             <div className="font-black uppercase text-slate-700 mb-2">Dossier Sections Included</div>
-            <div>1. Map View 1 — Primary Route & Escape / Diversion Corridor</div>
+            <div>1. Map View 1 — Primary Route & Alternative / Diversion Corridor</div>
             <div>2. Map View 2 — Full Operational Map (Route, Stops & Geotagged Hazards)</div>
             <div>3. 5×5 HSE Risk Matrix & Complete Hazard Register ({hazards.length} Hazards)</div>
             <div>4. Approved Fleet Vehicles, Classes & Dimensional Clearances</div>
             <div>5. Route Stops, Timing Points & Dwell Baselines ({stops.length} Points)</div>
-            <div>6. Driver Cab Safety Flashcard & Approved Escape Routes ({escapeRoutes.length})</div>
+            <div>6. Driver Cab Safety Flashcard & Approved Alternative Routes ({escapeRoutes.length})</div>
             <div>7. Formal Governance Sign-Off & Legal Audit Signatures</div>
           </div>
         </section>
@@ -278,7 +278,7 @@ export default function FullA4DossierModal() {
                 Map Exhibit 1 of 2
               </span>
               <h2 className="text-xl font-black text-slate-900">
-                Primary Route & Escape / Diversion Corridor
+                Primary Route & Alternative / Diversion Corridor
               </h2>
             </div>
             <div className="text-xs font-bold text-slate-600">
@@ -295,7 +295,7 @@ export default function FullA4DossierModal() {
             </span>
             <span className="flex items-center space-x-1.5 font-bold">
               <span className="w-5 h-1.5 bg-yellow-400 border border-slate-900 inline-block rounded"></span>
-              <span>Escape / Diversion Route ({escapeRoutes.length})</span>
+              <span>Alternative / Diversion Route ({escapeRoutes.length})</span>
             </span>
             <span className="flex items-center space-x-1.5 font-bold">
               <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>
@@ -415,11 +415,14 @@ export default function FullA4DossierModal() {
                         </p>
                       </div>
 
-                      <div className="text-right text-xs">
-                        <div className="text-[10px] text-slate-500 font-bold">Initial: {h.initialScore} ({h.severity}×{h.likelihood})</div>
-                        <span className={`inline-block mt-1 px-2.5 py-0.5 rounded font-black text-[11px] ${resRisk.badgeClass}`}>
-                          Residual: {h.residualScore} ({resRisk.level})
+                      <div className="text-right text-xs space-y-1">
+                        <div className="text-[10px] text-red-700 font-bold">No Controls: {h.initialScore}/25 ({h.severity}×{h.likelihood})</div>
+                        <span className={`inline-block px-2.5 py-0.5 rounded font-black text-[11px] ${resRisk.badgeClass}`}>
+                          After Controls: {h.residualScore}/25 ({resRisk.level})
                         </span>
+                        <div className={`text-[10px] font-black ${h.alarpConfirmed ? 'text-emerald-700' : 'text-amber-700'}`}>
+                          {h.alarpConfirmed ? '✓ ALARP Confirmed' : 'ALARP Pending'}
+                        </div>
                       </div>
                     </div>
 
@@ -642,7 +645,7 @@ export default function FullA4DossierModal() {
               Section 6 • Driver Cab Briefing Notice
             </span>
             <h2 className="text-xl font-black text-slate-900">
-              Driver Cab Safety Flashcard & Escape Routes
+              Driver Cab Safety Flashcard & Alternative Routes
             </h2>
           </div>
 
@@ -653,7 +656,7 @@ export default function FullA4DossierModal() {
           {escapeRoutes.length > 0 && (
             <div className="space-y-2">
               <h3 className="text-xs font-black uppercase text-slate-700">
-                🟨 Approved Road-Closure Escape / Diversion Routes ({escapeRoutes.length})
+                🟨 Approved Road-Closure Alternative / Diversion Routes ({escapeRoutes.length})
               </h3>
               {escapeRoutes.map((esc) => (
                 <div key={esc.id} className="p-3 border-2 border-yellow-400 bg-yellow-50 rounded-xl flex justify-between text-xs">

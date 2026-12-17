@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouteContext } from '@/context/RouteContext';
 import { useFleetContext, BusVehicle, VehicleType, VEHICLE_TYPE_LABELS } from '@/context/FleetContext';
-import { evaluateFleetCompatibility, detectAnyClearanceConflicts } from '@/lib/calculations';
+import { evaluateFleetCompatibility, detectAnyClearanceConflicts, calculateRouteBottleneckLimits } from '@/lib/calculations';
 import {
   Bus,
   CheckCircle2,
@@ -217,7 +217,38 @@ export default function FleetCompatibility() {
     minTurningRadiusM: minTurningM,
   });
 
-  const anyConflicts = detectAnyClearanceConflicts(currentRoute.hazards);
+  const anyConflicts = detectAnyClearanceConflicts(currentRoute.hazards, currentRoute.escapeRoutes || []);
+  const bottleneck = calculateRouteBottleneckLimits(currentRoute.hazards, currentRoute.escapeRoutes || []);
+  const effectiveMaxHeightM =
+    bottleneck.maxHeightM !== null
+      ? unlimitedClearance
+        ? bottleneck.maxHeightM
+        : Math.min(maxHeightM || 99, bottleneck.maxHeightM)
+      : unlimitedClearance
+      ? null
+      : maxHeightM;
+  const effectiveMaxWidthM =
+    bottleneck.maxWidthM !== null
+      ? unlimitedClearance
+        ? bottleneck.maxWidthM
+        : Math.min(maxWidthM || 99, bottleneck.maxWidthM)
+      : unlimitedClearance
+      ? null
+      : maxWidthM;
+  const effectiveMaxLengthM =
+    bottleneck.maxLengthM !== null
+      ? unlimitedClearance
+        ? bottleneck.maxLengthM
+        : Math.min(maxLengthM || 99, bottleneck.maxLengthM)
+      : unlimitedClearance
+      ? null
+      : maxLengthM;
+  const effectiveMaxWeightT =
+    bottleneck.maxWeightTonnes !== null
+      ? compatibility.minBridgeWeightTonnes !== null
+        ? Math.min(compatibility.minBridgeWeightTonnes, bottleneck.maxWeightTonnes)
+        : bottleneck.maxWeightTonnes
+      : compatibility.minBridgeWeightTonnes;
 
   const persistRestrictions = (overrides: Partial<typeof restrictions>) => {
     updateCurrentRoute((prev) => ({
@@ -374,22 +405,34 @@ export default function FleetCompatibility() {
     const issues: string[] = [];
     if (!compatibility.doubleDeckerSafe && vehicleType === 'double_decker') {
       issues.push('Double-Decker Prohibited by Hazard');
-    } else if (!unlimitedClearance && maxHeightM && heightM > maxHeightM) {
-      issues.push(`Height (${heightM}m > ${maxHeightM}m)`);
+    } else if (effectiveMaxHeightM && heightM > effectiveMaxHeightM) {
+      issues.push(
+        bottleneck.maxHeightM !== null && effectiveMaxHeightM === bottleneck.maxHeightM
+          ? `Height (${heightM}m > ${effectiveMaxHeightM}m bottleneck: ${bottleneck.heightSource})`
+          : `Height (${heightM}m > ${effectiveMaxHeightM}m)`
+      );
     }
     if (
       !compatibility.coachSafe &&
       (vehicleType === 'coach_tri_axle' || vehicleType === 'coach' || lengthM >= 13.5)
     ) {
       issues.push('Long Coach Prohibited by Hazard');
-    } else if (!unlimitedClearance && maxLengthM && lengthM > maxLengthM) {
-      issues.push(`Length (${lengthM}m > ${maxLengthM}m)`);
+    } else if (effectiveMaxLengthM && lengthM > effectiveMaxLengthM) {
+      issues.push(
+        bottleneck.maxLengthM !== null && effectiveMaxLengthM === bottleneck.maxLengthM
+          ? `Length (${lengthM}m > ${effectiveMaxLengthM}m bottleneck: ${bottleneck.lengthSource})`
+          : `Length (${lengthM}m > ${effectiveMaxLengthM}m)`
+      );
     }
-    if (!unlimitedClearance && maxWidthM && widthM > maxWidthM) {
-      issues.push(`Width (${widthM}m > ${maxWidthM}m)`);
+    if (effectiveMaxWidthM && widthM > effectiveMaxWidthM) {
+      issues.push(
+        bottleneck.maxWidthM !== null && effectiveMaxWidthM === bottleneck.maxWidthM
+          ? `Width (${widthM}m > ${effectiveMaxWidthM}m bottleneck: ${bottleneck.widthSource})`
+          : `Width (${widthM}m > ${effectiveMaxWidthM}m)`
+      );
     }
-    if (compatibility.minBridgeWeightTonnes !== null && weightTonnes > compatibility.minBridgeWeightTonnes) {
-      issues.push(`Weight (${weightTonnes}t > ${compatibility.minBridgeWeightTonnes}t bridge limit)`);
+    if (effectiveMaxWeightT !== null && weightTonnes > effectiveMaxWeightT) {
+      issues.push(`Weight (${weightTonnes}t > ${effectiveMaxWeightT}t limit)`);
     }
     return issues;
   };
@@ -546,8 +589,22 @@ export default function FleetCompatibility() {
                 </button>
               </div>
             )}
+            {bottleneck.hasBottleneck && (
+              <div className="bg-amber-950/60 border border-amber-500/50 rounded-xl p-3.5 text-xs text-amber-100 space-y-1">
+                <div className="font-black uppercase tracking-wider text-stagecoach-amber flex items-center space-x-1.5">
+                  <ShieldAlert className="w-4 h-4 shrink-0" />
+                  <span>Active Fixed-Route Bottleneck Ceiling (Strictest Limit Across All Hazards &amp; Alternative Routes)</span>
+                </div>
+                <ul className="list-disc list-inside space-y-0.5 text-amber-100/90 font-semibold">
+                  {bottleneck.summaryItems.map((item, idx) => (
+                    <li key={idx}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         ) : (
+          <div className="space-y-3">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="bg-slate-950 border border-slate-800 rounded-xl p-3">
             <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Max Height (m)</label>
@@ -598,6 +655,20 @@ export default function FleetCompatibility() {
             />
           </div>
         </div>
+        {bottleneck.hasBottleneck && (
+          <div className="bg-amber-950/60 border border-amber-500/50 rounded-xl p-3.5 text-xs text-amber-100 space-y-1">
+            <div className="font-black uppercase tracking-wider text-stagecoach-amber flex items-center space-x-1.5">
+              <ShieldAlert className="w-4 h-4 shrink-0" />
+              <span>Active Fixed-Route Bottleneck Ceiling (Strictest Limit Across All Hazards &amp; Alternative Routes)</span>
+            </div>
+            <ul className="list-disc list-inside space-y-0.5 text-amber-100/90 font-semibold">
+              {bottleneck.summaryItems.map((item, idx) => (
+                <li key={idx}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+          </div>
         )}
       </div>
 
@@ -754,22 +825,22 @@ export default function FleetCompatibility() {
 
                         <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
                           <span className={`px-1.5 py-0.5 rounded border ${
-                            !unlimitedClearance && bus.heightM > maxHeightM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
+                            effectiveMaxHeightM && bus.heightM > effectiveMaxHeightM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
                           }`}>
                             H: {bus.heightM}m
                           </span>
                           <span className={`px-1.5 py-0.5 rounded border ${
-                            !unlimitedClearance && bus.widthM > maxWidthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
+                            effectiveMaxWidthM && bus.widthM > effectiveMaxWidthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
                           }`}>
                             W: {bus.widthM}m
                           </span>
                           <span className={`px-1.5 py-0.5 rounded border ${
-                            !unlimitedClearance && bus.lengthM > maxLengthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
+                            effectiveMaxLengthM && bus.lengthM > effectiveMaxLengthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
                           }`}>
                             L: {bus.lengthM}m
                           </span>
                           <span className={`px-1.5 py-0.5 rounded border ${
-                            compatibility.minBridgeWeightTonnes !== null && busWeight > compatibility.minBridgeWeightTonnes
+                            effectiveMaxWeightT !== null && busWeight > effectiveMaxWeightT
                               ? 'bg-red-50 border-red-200 text-red-700'
                               : 'bg-white border-slate-200 text-slate-700'
                           }`}>
@@ -882,21 +953,23 @@ export default function FleetCompatibility() {
                     </div>
 
                     <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
-                      <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+                      <span className={`px-1.5 py-0.5 rounded border ${
+                        effectiveMaxHeightM && vc.heightM > effectiveMaxHeightM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
+                      }`}>
                         H: {vc.heightM}m
                       </span>
                       <span className={`px-1.5 py-0.5 rounded border ${
-                        !unlimitedClearance && vc.widthM > maxWidthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
+                        effectiveMaxWidthM && vc.widthM > effectiveMaxWidthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
                       }`}>
                         W: {vc.widthM}m
                       </span>
                       <span className={`px-1.5 py-0.5 rounded border ${
-                        !unlimitedClearance && activeLengthM > maxLengthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
+                        effectiveMaxLengthM && activeLengthM > effectiveMaxLengthM ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-700'
                       }`}>
                         L: {activeLengthM}m
                       </span>
                       <span className={`px-1.5 py-0.5 rounded border ${
-                        compatibility.minBridgeWeightTonnes !== null && activeWeightT > compatibility.minBridgeWeightTonnes
+                        effectiveMaxWeightT !== null && activeWeightT > effectiveMaxWeightT
                           ? 'bg-red-50 border-red-200 text-red-700'
                           : 'bg-white border-slate-200 text-slate-700'
                       }`}>
@@ -908,7 +981,7 @@ export default function FleetCompatibility() {
                       <span className="text-[9px] font-bold text-slate-400 uppercase mr-0.5">Lengths:</span>
                       {vc.standardLengths.map((len) => {
                         const isSelectedLen = activeLengthM === len;
-                        const exceedsLen = !unlimitedClearance && len > maxLengthM;
+                        const exceedsLen = Boolean(effectiveMaxLengthM && len > effectiveMaxLengthM);
                         return (
                           <button
                             key={len}
