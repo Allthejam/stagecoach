@@ -3,7 +3,7 @@
 import React from 'react';
 import { useRouteContext } from '@/context/RouteContext';
 import { IndicativeTimetableGuide, RouteServiceType } from '@/types/route';
-import { CalendarClock, ClipboardList, Clock, FileText, Copy } from 'lucide-react';
+import { CalendarClock, ClipboardList, Clock, FileText, Copy, ShieldCheck } from 'lucide-react';
 
 const DAYS: { key: keyof Omit<IndicativeTimetableGuide, 'notes'>; label: string }[] = [
   { key: 'monday', label: 'Monday' },
@@ -155,6 +155,23 @@ export default function RouteOverviewPanel() {
             className="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-stagecoach-blue"
           />
         </div>
+      </div>
+
+      {/* Entire-Route Control Measures (If Applicable) */}
+      <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-1.5">
+        <label className="text-[11px] font-black uppercase tracking-wider text-emerald-900 flex items-center space-x-1.5">
+          <ShieldCheck className="w-4 h-4 text-emerald-700" />
+          <span>Entire-Route Control Measures (If Applicable — e.g. Steep Mountain / Winter Corridor)</span>
+        </label>
+        <textarea
+          rows={2}
+          value={currentRoute.routeControlMeasures || ''}
+          onChange={(e) =>
+            updateCurrentRoute((prev) => ({ ...prev, routeControlMeasures: e.target.value }))
+          }
+          placeholder="e.g. Cairngorm Mountain ascent/descent: use low gear & retarder on descent, max 20 mph in wet/icy conditions, check snow-gate status with Depot Control before departure..."
+          className="w-full px-3 py-2 text-xs sm:text-sm border border-emerald-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+        />
       </div>
 
       {/* 7-Day Indicative Timetable / Start Times from 1st Time Point */}

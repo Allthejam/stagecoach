@@ -154,11 +154,12 @@ export default function GovernanceSignOff() {
         : 'Route Summary is blank — fill it in under the Map page.',
       targetTab: 'map',
       actionLabel: 'Fill In Route Summary',
-      blocking: false,
+      blocking: true,
     },
   ];
 
   const blockingFailures = safeguardChecks.filter((c) => c.blocking && !c.passed);
+  const firstFailure = blockingFailures[0] || null;
 
   // Canvas drawing handlers for Assessor
   const startAssessorDraw = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
@@ -624,13 +625,34 @@ export default function GovernanceSignOff() {
         </div>
 
         {/* Submit Actions */}
-        <div className="flex items-center justify-end space-x-4 pt-2">
-          <button
-            type="submit"
-            className="px-8 py-3 bg-stagecoach-blue hover:bg-blue-800 text-white text-sm font-extrabold rounded-xl shadow-lg transition-all cursor-pointer"
-          >
-            Save & Certify Route Governance
-          </button>
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+          {firstFailure ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveTab(firstFailure.targetTab)}
+                className="px-6 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-black rounded-xl shadow-lg transition-all cursor-pointer inline-flex items-center space-x-2"
+              >
+                <span>{firstFailure.actionLabel} to Complete</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                disabled
+                title={`Blocked until all ${blockingFailures.length} safeguard(s) are completed`}
+                className="px-6 py-3 bg-slate-200 text-slate-500 text-sm font-extrabold rounded-xl cursor-not-allowed"
+              >
+                Save &amp; Certify Route Governance (Locked)
+              </button>
+            </>
+          ) : (
+            <button
+              type="submit"
+              className="px-8 py-3 bg-stagecoach-blue hover:bg-blue-800 text-white text-sm font-extrabold rounded-xl shadow-lg transition-all cursor-pointer"
+            >
+              Save &amp; Certify Route Governance
+            </button>
+          )}
         </div>
 
       </form>

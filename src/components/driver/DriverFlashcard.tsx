@@ -155,6 +155,19 @@ export default function DriverFlashcard() {
           </div>
         </div>
 
+        {/* Entire-Route Control Measures (if set) */}
+        {currentRoute.routeControlMeasures && (
+          <div className="print-avoid-break bg-emerald-950/50 border border-emerald-500/40 rounded-2xl p-4 space-y-1 print:bg-emerald-50 print:border-emerald-400 print:text-slate-900">
+            <div className="text-[10px] font-black uppercase tracking-wider text-emerald-400 print:text-emerald-800 flex items-center space-x-1.5">
+              <ShieldCheck className="w-4 h-4" />
+              <span>Entire-Route Control Measures</span>
+            </div>
+            <p className="text-xs sm:text-sm text-emerald-100 print:text-slate-900 font-semibold leading-relaxed whitespace-pre-line">
+              {currentRoute.routeControlMeasures}
+            </p>
+          </div>
+        )}
+
         {/* Cleared Fleet Vehicles & Allocation */}
         {(recommendedBuses.length > 0 || backupBuses.length > 0 || recommendedTypes.length > 0 || backupTypes.length > 0 || vr?.recommendedReason || vr?.backupReason) && (
           <div className="print-avoid-break space-y-3 pt-2">

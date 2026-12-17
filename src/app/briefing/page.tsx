@@ -187,6 +187,15 @@ function DriverBriefingContent() {
               Review all hazards, cleared vehicles, and alternative routes below before signing &quot;Read &amp; Understood&quot;.
             </p>
           </div>
+
+          {route.routeControlMeasures && (
+            <div className="bg-emerald-950/60 border border-emerald-500/40 rounded-2xl p-3.5 text-xs sm:text-sm text-emerald-100">
+              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300 block mb-0.5">
+                Entire-Route Control Measures
+              </span>
+              <p className="font-semibold whitespace-pre-line">{route.routeControlMeasures}</p>
+            </div>
+          )}
         </div>
 
         {/* Driver Read & Understood Sign-Off Form */}

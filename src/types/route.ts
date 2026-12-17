@@ -205,6 +205,7 @@ export interface RouteAssessment {
   routeTitle: string;
   routeServiceType?: RouteServiceType;
   routeSummary?: string;
+  routeControlMeasures?: string;
   assessorOverviewNotes?: string;
   indicativeTimetable?: IndicativeTimetableGuide;
   hs4RenewalDate?: string;

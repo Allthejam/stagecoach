@@ -321,6 +321,18 @@ export default function FullA4DossierModal() {
             </div>
           )}
 
+          {/* Entire-Route Control Measures */}
+          {currentRoute.routeControlMeasures && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-xs">
+              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-900 block mb-1">
+                Mandatory Entire-Route Control Measures
+              </span>
+              <p className="text-slate-800 font-semibold leading-relaxed whitespace-pre-line">
+                {currentRoute.routeControlMeasures}
+              </p>
+            </div>
+          )}
+
           {/* Notes From RRA Assessor */}
           {currentRoute.assessorOverviewNotes && (
             <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs">
