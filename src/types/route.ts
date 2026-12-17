@@ -182,10 +182,18 @@ export interface DriverAcknowledgement {
   acknowledgedAt: string;
 }
 
+export type RouteServiceType =
+  | 'Service Route'
+  | 'School Contract'
+  | 'Other Contract Route'
+  | 'Engineering Test Route';
+
 export interface RouteAssessment {
   id: string;
   routeNumber: string;
   routeTitle: string;
+  routeServiceType?: RouteServiceType;
+  routeSummary?: string;
   direction?: RouteDirection;
   region: string; // User-defined Operating Region
   depot: string;  // User-defined Garage / Depot

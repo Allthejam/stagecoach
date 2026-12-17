@@ -149,7 +149,10 @@ export default function FullA4DossierModal() {
                 Route {currentRoute.routeNumber}: {currentRoute.routeTitle}
               </h1>
               <p className="text-sm text-slate-600 font-semibold mt-1">
-                Operating Region: {currentRoute.region} • Depot: {currentRoute.depot}
+                Operating Region: {currentRoute.region} • Depot: {currentRoute.depot} •{' '}
+                <span className="text-stagecoach-blue font-black">
+                  {currentRoute.routeServiceType || 'Service Route'}
+                </span>
               </p>
             </div>
             <div className="bg-slate-900 text-white px-5 py-3 rounded-2xl text-right space-y-1">
@@ -185,6 +188,16 @@ export default function FullA4DossierModal() {
               <strong className="text-sm text-slate-900">{currentRoute.updatedAt?.split('T')[0]}</strong>
             </div>
           </div>
+
+          {/* Route Summary / Operational Purpose (HS4) */}
+          {currentRoute.routeSummary && (
+            <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 text-xs">
+              <span className="text-[10px] font-black uppercase tracking-wider text-stagecoach-blue block mb-1">
+                Route Summary &amp; Operational Context ({currentRoute.routeServiceType || 'Service Route'})
+              </span>
+              <p className="text-slate-800 font-medium leading-relaxed">{currentRoute.routeSummary}</p>
+            </div>
+          )}
 
           {/* Operational Metrics */}
           <div>
@@ -263,6 +276,7 @@ export default function FullA4DossierModal() {
             <div>1. Map View 1 — Primary Route & Alternative / Diversion Corridor</div>
             <div>2. Map View 2 — Full Operational Map (Route, Stops & Geotagged Hazards)</div>
             <div>3. 5×5 HSE Risk Matrix & Complete Hazard Register ({hazards.length} Hazards)</div>
+            <div>3B. HS4 Pictorial Route Risk Assessment (Image • Location • Hazard • Action Required)</div>
             <div>4. Approved Fleet Vehicles, Classes & Dimensional Clearances</div>
             <div>5. Route Stops, Timing Points & Dwell Baselines ({stops.length} Points)</div>
             <div>6. Driver Cab Safety Flashcard & Approved Alternative Routes ({escapeRoutes.length})</div>
@@ -468,6 +482,131 @@ export default function FullA4DossierModal() {
           )}
         </section>
 
+        {/* ================= SECTION 3B: HS4 PICTORIAL ROUTE RISK ASSESSMENT ================= */}
+        {hazards.length > 0 && (
+          <section className="p-8 sm:p-10 space-y-4 dossier-page-break">
+            <div className="border-b-2 border-slate-200 pb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-stagecoach-blue">
+                  Section 3B • Pictorial Route Risk Assessment (HS4 Format)
+                </span>
+                <h2 className="text-xl font-black text-slate-900">
+                  Route {currentRoute.routeNumber} — Pictorial Hazard &amp; Control Schedule
+                </h2>
+              </div>
+              <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+                {currentRoute.routeServiceType || 'Service Route'}
+              </span>
+            </div>
+
+            {escapeRoutes.some(
+              (alt) => alt.maxVehicleLengthM || alt.maxVehicleWidthM || alt.maxVehicleHeightM || alt.weightLimitTonnes
+            ) && (
+              <div className="bg-red-50 border-2 border-red-300 rounded-xl p-3 text-xs text-red-900 font-bold">
+                ⚠️ ALTERNATIVE / DIVERSION ROUTE RESTRICTIONS:{' '}
+                {escapeRoutes
+                  .filter(
+                    (alt) =>
+                      alt.maxVehicleLengthM || alt.maxVehicleWidthM || alt.maxVehicleHeightM || alt.weightLimitTonnes
+                  )
+                  .map(
+                    (alt) =>
+                      `${alt.name} (${[
+                        alt.maxVehicleHeightM ? `Max H: ${alt.maxVehicleHeightM}m` : '',
+                        alt.maxVehicleWidthM ? `Max W: ${alt.maxVehicleWidthM}m` : '',
+                        alt.maxVehicleLengthM ? `Max L: ${alt.maxVehicleLengthM}m` : '',
+                        alt.weightLimitTonnes ? `Max Wt: ${alt.weightLimitTonnes}t` : '',
+                      ]
+                        .filter(Boolean)
+                        .join(', ')})`
+                  )
+                  .join(' • ')}
+              </div>
+            )}
+
+            <div className="border border-slate-300 rounded-xl overflow-hidden">
+              {/* Table Header */}
+              <div className="grid grid-cols-12 bg-slate-900 text-white text-[11px] font-black uppercase tracking-wider">
+                <div className="col-span-3 p-2.5 border-r border-slate-700">Image</div>
+                <div className="col-span-2 p-2.5 border-r border-slate-700">Location</div>
+                <div className="col-span-3 p-2.5 border-r border-slate-700">Hazard &amp; Risk</div>
+                <div className="col-span-4 p-2.5">Action Required (Controls)</div>
+              </div>
+
+              {/* Rows — each row locked with dossier-avoid-break so photos/text never split across pages */}
+              {hazards.map((h, idx) => {
+                const resRisk = getRiskLevel(h.residualScore);
+                return (
+                  <div
+                    key={`pic-${h.id}`}
+                    className="grid grid-cols-12 border-t border-slate-300 text-xs dossier-avoid-break bg-white"
+                  >
+                    <div className="col-span-3 p-2.5 border-r border-slate-200 space-y-1.5">
+                      {h.photos && h.photos.length > 0 ? (
+                        h.photos.slice(0, 2).map((src, pIdx) => (
+                          <img
+                            key={pIdx}
+                            src={src}
+                            alt={`${h.title} Photo ${pIdx + 1}`}
+                            className="w-full h-24 object-cover rounded border border-slate-200"
+                          />
+                        ))
+                      ) : (
+                        <div className="w-full h-20 rounded border border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center text-[10px] text-slate-400 text-center p-2">
+                          <span>No survey photo</span>
+                          <span className="font-mono text-[9px]">
+                            {h.lat.toFixed(4)}, {h.lng.toFixed(4)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="col-span-2 p-2.5 border-r border-slate-200 font-bold text-slate-900 space-y-1">
+                      <div>
+                        #{idx + 1} {h.locationName}
+                        {h.endLocationName ? ` → ${h.endLocationName}` : ''}
+                      </div>
+                      {h.direction && h.direction !== 'both' && (
+                        <div className="text-[10px] text-blue-700 font-semibold uppercase">
+                          {h.direction} only
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="col-span-3 p-2.5 border-r border-slate-200 space-y-1">
+                      <div className="text-[10px] font-black uppercase text-slate-500">{h.category}</div>
+                      <div className="font-bold text-slate-900">{h.title}</div>
+                      <div className="text-[10px] font-bold text-slate-700">
+                        No Controls: <span className="text-red-700">{h.initialScore}</span> → After Controls:{' '}
+                        <span className={`px-1 rounded ${resRisk.badgeClass}`}>{h.residualScore}</span>
+                      </div>
+                      <div className={`text-[10px] font-black ${h.alarpConfirmed ? 'text-emerald-700' : 'text-amber-700'}`}>
+                        {h.alarpConfirmed ? '✓ ALARP Confirmed' : 'ALARP Pending'}
+                      </div>
+                    </div>
+
+                    <div className="col-span-4 p-2.5 text-slate-800 space-y-1">
+                      <p className="font-medium leading-snug">{h.controlMeasures || h.controlMeasure}</p>
+                      {(h.speedLimitMph || h.weightLimitTonnes || h.maxVehicleLengthM || h.maxVehicleWidthM) && (
+                        <div className="text-[10px] font-black text-red-700 pt-1">
+                          {[
+                            h.speedLimitMph ? `MAX ${h.speedLimitMph} MPH` : '',
+                            h.weightLimitTonnes ? `MAX ${h.weightLimitTonnes}t` : '',
+                            h.maxVehicleLengthM ? `MAX ${h.maxVehicleLengthM}m LEN` : '',
+                            h.maxVehicleWidthM ? `MAX ${h.maxVehicleWidthM}m WID` : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' • ')}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {/* ================= APPROVED FLEET ONLY ================= */}
         <section className="p-8 sm:p-10 space-y-5 dossier-page-break dossier-avoid-break">
           <div className="border-b-2 border-slate-200 pb-3">
@@ -637,6 +776,131 @@ export default function FullA4DossierModal() {
             </div>
           )}
         </section>
+
+        {/* ================= SECTION 3B: HS4 PICTORIAL ROUTE RISK ASSESSMENT ================= */}
+        {hazards.length > 0 && (
+          <section className="p-8 sm:p-10 space-y-4 dossier-page-break">
+            <div className="border-b-2 border-slate-200 pb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-stagecoach-blue">
+                  Section 3B • Pictorial Route Risk Assessment (HS4 Format)
+                </span>
+                <h2 className="text-xl font-black text-slate-900">
+                  Route {currentRoute.routeNumber} — Pictorial Hazard &amp; Control Schedule
+                </h2>
+              </div>
+              <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+                {currentRoute.routeServiceType || 'Service Route'}
+              </span>
+            </div>
+
+            {escapeRoutes.some(
+              (alt) => alt.maxVehicleLengthM || alt.maxVehicleWidthM || alt.maxVehicleHeightM || alt.weightLimitTonnes
+            ) && (
+              <div className="bg-red-50 border-2 border-red-300 rounded-xl p-3 text-xs text-red-900 font-bold">
+                ⚠️ ALTERNATIVE / DIVERSION ROUTE RESTRICTIONS:{' '}
+                {escapeRoutes
+                  .filter(
+                    (alt) =>
+                      alt.maxVehicleLengthM || alt.maxVehicleWidthM || alt.maxVehicleHeightM || alt.weightLimitTonnes
+                  )
+                  .map(
+                    (alt) =>
+                      `${alt.name} (${[
+                        alt.maxVehicleHeightM ? `Max H: ${alt.maxVehicleHeightM}m` : '',
+                        alt.maxVehicleWidthM ? `Max W: ${alt.maxVehicleWidthM}m` : '',
+                        alt.maxVehicleLengthM ? `Max L: ${alt.maxVehicleLengthM}m` : '',
+                        alt.weightLimitTonnes ? `Max Wt: ${alt.weightLimitTonnes}t` : '',
+                      ]
+                        .filter(Boolean)
+                        .join(', ')})`
+                  )
+                  .join(' • ')}
+              </div>
+            )}
+
+            <div className="border border-slate-300 rounded-xl overflow-hidden">
+              {/* Table Header */}
+              <div className="grid grid-cols-12 bg-slate-900 text-white text-[11px] font-black uppercase tracking-wider">
+                <div className="col-span-3 p-2.5 border-r border-slate-700">Image</div>
+                <div className="col-span-2 p-2.5 border-r border-slate-700">Location</div>
+                <div className="col-span-3 p-2.5 border-r border-slate-700">Hazard &amp; Risk</div>
+                <div className="col-span-4 p-2.5">Action Required (Controls)</div>
+              </div>
+
+              {/* Rows — each row locked with dossier-avoid-break so photos/text never split across pages */}
+              {hazards.map((h, idx) => {
+                const resRisk = getRiskLevel(h.residualScore);
+                return (
+                  <div
+                    key={`pic-${h.id}`}
+                    className="grid grid-cols-12 border-t border-slate-300 text-xs dossier-avoid-break bg-white"
+                  >
+                    <div className="col-span-3 p-2.5 border-r border-slate-200 space-y-1.5">
+                      {h.photos && h.photos.length > 0 ? (
+                        h.photos.slice(0, 2).map((src, pIdx) => (
+                          <img
+                            key={pIdx}
+                            src={src}
+                            alt={`${h.title} Photo ${pIdx + 1}`}
+                            className="w-full h-24 object-cover rounded border border-slate-200"
+                          />
+                        ))
+                      ) : (
+                        <div className="w-full h-20 rounded border border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center text-[10px] text-slate-400 text-center p-2">
+                          <span>No survey photo</span>
+                          <span className="font-mono text-[9px]">
+                            {h.lat.toFixed(4)}, {h.lng.toFixed(4)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="col-span-2 p-2.5 border-r border-slate-200 font-bold text-slate-900 space-y-1">
+                      <div>
+                        #{idx + 1} {h.locationName}
+                        {h.endLocationName ? ` → ${h.endLocationName}` : ''}
+                      </div>
+                      {h.direction && h.direction !== 'both' && (
+                        <div className="text-[10px] text-blue-700 font-semibold uppercase">
+                          {h.direction} only
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="col-span-3 p-2.5 border-r border-slate-200 space-y-1">
+                      <div className="text-[10px] font-black uppercase text-slate-500">{h.category}</div>
+                      <div className="font-bold text-slate-900">{h.title}</div>
+                      <div className="text-[10px] font-bold text-slate-700">
+                        No Controls: <span className="text-red-700">{h.initialScore}</span> → After Controls:{' '}
+                        <span className={`px-1 rounded ${resRisk.badgeClass}`}>{h.residualScore}</span>
+                      </div>
+                      <div className={`text-[10px] font-black ${h.alarpConfirmed ? 'text-emerald-700' : 'text-amber-700'}`}>
+                        {h.alarpConfirmed ? '✓ ALARP Confirmed' : 'ALARP Pending'}
+                      </div>
+                    </div>
+
+                    <div className="col-span-4 p-2.5 text-slate-800 space-y-1">
+                      <p className="font-medium leading-snug">{h.controlMeasures || h.controlMeasure}</p>
+                      {(h.speedLimitMph || h.weightLimitTonnes || h.maxVehicleLengthM || h.maxVehicleWidthM) && (
+                        <div className="text-[10px] font-black text-red-700 pt-1">
+                          {[
+                            h.speedLimitMph ? `MAX ${h.speedLimitMph} MPH` : '',
+                            h.weightLimitTonnes ? `MAX ${h.weightLimitTonnes}t` : '',
+                            h.maxVehicleLengthM ? `MAX ${h.maxVehicleLengthM}m LEN` : '',
+                            h.maxVehicleWidthM ? `MAX ${h.maxVehicleWidthM}m WID` : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' • ')}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* ================= DRIVER CAB FLASHCARD & ESCAPE ROUTES ================= */}
         <section className="p-8 sm:p-10 space-y-5 dossier-page-break dossier-avoid-break">

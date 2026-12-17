@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouteContext } from '@/context/RouteContext';
-import { HazardObservation } from '@/types/route';
+import { HazardObservation, RouteServiceType } from '@/types/route';
 import { getRiskLevel, calculateRouteBottleneckLimits } from '@/lib/calculations';
 import RiskMatrix5x5 from './RiskMatrix5x5';
 import { 
@@ -104,6 +104,44 @@ export default function HazardRegister() {
           <Plus className="w-4 h-4 mr-1.5" />
           <span>Log New Hazard</span>
         </button>
+      </div>
+
+      {/* Route Classification & Operational Summary (HS4) */}
+      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+        <div>
+          <label className="text-[11px] font-black uppercase tracking-wider text-slate-600 block mb-1.5">
+            Route Classification (HS4)
+          </label>
+          <select
+            value={currentRoute.routeServiceType || 'Service Route'}
+            onChange={(e) => {
+              const val = e.target.value as RouteServiceType;
+              updateCurrentRoute((prev) => ({ ...prev, routeServiceType: val }));
+              showToast(`Route classification set to ${val}`);
+            }}
+            className="w-full px-3 py-2 text-xs sm:text-sm font-bold border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-stagecoach-blue"
+          >
+            <option value="Service Route">Service Route</option>
+            <option value="School Contract">School Contract</option>
+            <option value="Other Contract Route">Other Contract Route</option>
+            <option value="Engineering Test Route">Engineering Test Route</option>
+          </select>
+        </div>
+
+        <div className="md:col-span-2">
+          <label className="text-[11px] font-black uppercase tracking-wider text-slate-600 block mb-1.5">
+            Route Summary &amp; Operational Context (Printed on A4 Pictorial RRA)
+          </label>
+          <textarea
+            rows={2}
+            value={currentRoute.routeSummary || ''}
+            onChange={(e) =>
+              updateCurrentRoute((prev) => ({ ...prev, routeSummary: e.target.value }))
+            }
+            placeholder="e.g. Rural & school contract route via Glenmore and Feshiebridge; narrow single-track bridges, seasonal tourist/cyclist traffic, winter gradients..."
+            className="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-stagecoach-blue"
+          />
+        </div>
       </div>
 
       {/* ALARP & Route-Wide Bottleneck Summary */}
