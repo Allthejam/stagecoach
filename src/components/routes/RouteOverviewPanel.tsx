@@ -24,7 +24,15 @@ export function computeFiveYearRenewal(assessmentDate?: string): string {
 }
 
 export default function RouteOverviewPanel() {
-  const { currentRoute, updateCurrentRoute, showToast } = useRouteContext();
+  const {
+    currentRoute,
+    updateCurrentRoute,
+    showToast,
+    availableRegionsForFilter,
+    availableGaragesForFilter,
+    selectedRegionFilter,
+    setSelectedRegionFilter,
+  } = useRouteContext();
   if (!currentRoute) return null;
 
   const tt = currentRoute.indicativeTimetable || {};
@@ -83,6 +91,91 @@ export default function RouteOverviewPanel() {
           <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200">
             5-Year Full HS4 Renewal: {fiveYearRenewal || '—'}
           </span>
+        </div>
+      </div>
+
+      {/* Route Identity, Region & Depot Editor */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 border border-slate-200 rounded-2xl p-4">
+        <div>
+          <label className="text-[10px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+            Route Number
+          </label>
+          <input
+            type="text"
+            value={currentRoute.routeNumber || ''}
+            onChange={(e) =>
+              updateCurrentRoute((prev) => ({ ...prev, routeNumber: e.target.value }))
+            }
+            placeholder="e.g. 137"
+            className="w-full px-3 py-1.5 text-xs sm:text-sm font-bold border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-stagecoach-blue"
+          />
+        </div>
+
+        <div>
+          <label className="text-[10px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+            Route Title
+          </label>
+          <input
+            type="text"
+            value={currentRoute.routeTitle || ''}
+            onChange={(e) =>
+              updateCurrentRoute((prev) => ({ ...prev, routeTitle: e.target.value }))
+            }
+            placeholder="e.g. Aviemore to Kingussie"
+            className="w-full px-3 py-1.5 text-xs sm:text-sm font-bold border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-stagecoach-blue"
+          />
+        </div>
+
+        <div>
+          <label className="text-[10px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+            Operating Region
+          </label>
+          <input
+            type="text"
+            list="route-region-options"
+            value={currentRoute.region || ''}
+            onChange={(e) => {
+              const nextRegion = e.target.value;
+              updateCurrentRoute((prev) => ({
+                ...prev,
+                region: nextRegion,
+                operatingCompany: nextRegion || prev.operatingCompany,
+              }));
+              if (selectedRegionFilter) {
+                setSelectedRegionFilter('');
+              }
+            }}
+            placeholder="e.g. Highlands"
+            className="w-full px-3 py-1.5 text-xs sm:text-sm font-bold border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-stagecoach-blue"
+          />
+          <datalist id="route-region-options">
+            {availableRegionsForFilter
+              .filter((r) => r.toUpperCase() !== 'ALL' && r.toUpperCase() !== 'ALL REGIONS')
+              .map((r) => (
+                <option key={r} value={r} />
+              ))}
+          </datalist>
+        </div>
+
+        <div>
+          <label className="text-[10px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+            Depot / Garage
+          </label>
+          <input
+            type="text"
+            list="route-depot-options"
+            value={currentRoute.depot || ''}
+            onChange={(e) =>
+              updateCurrentRoute((prev) => ({ ...prev, depot: e.target.value }))
+            }
+            placeholder="e.g. Aviemore"
+            className="w-full px-3 py-1.5 text-xs sm:text-sm font-bold border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-stagecoach-blue"
+          />
+          <datalist id="route-depot-options">
+            {availableGaragesForFilter.map((d) => (
+              <option key={d} value={d} />
+            ))}
+          </datalist>
         </div>
       </div>
 
