@@ -1,17 +1,29 @@
 ﻿"use client";
 
 import React, { useRef, useState, useEffect } from 'react';
-import { useRouteContext } from '@/context/RouteContext';
+import { useRouteContext, ActiveTab } from '@/context/RouteContext';
 import { GovernanceSignOff as IGovernanceSignOff } from '@/types/route';
-import { ShieldCheck, CheckCircle2, FileSignature, Printer, RotateCcw, AlertTriangle } from 'lucide-react';
+import { calculateRouteBottleneckLimits, evaluateFleetCompatibility } from '@/lib/calculations';
+import { useFleetContext } from '@/context/FleetContext';
+import { ShieldCheck, CheckCircle2, FileSignature, Printer, RotateCcw, AlertTriangle, ShieldAlert, ArrowRight } from 'lucide-react';
 
 export default function GovernanceSignOff() {
-  const { currentRoute, updateCurrentRoute, showToast, setIsDossierModalOpen, archiveAndRenewRoute, showConfirmModal } = useRouteContext();
+  const {
+    currentRoute,
+    updateCurrentRoute,
+    showToast,
+    setIsDossierModalOpen,
+    archiveAndRenewRoute,
+    showConfirmModal,
+    setActiveTab,
+  } = useRouteContext();
+  const { buses } = useFleetContext();
 
   const assessorCanvasRef = useRef<HTMLCanvasElement>(null);
   const managerCanvasRef = useRef<HTMLCanvasElement>(null);
   const [isAssessorDrawing, setIsAssessorDrawing] = useState(false);
   const [isManagerDrawing, setIsManagerDrawing] = useState(false);
+  const [showSafeguardModal, setShowSafeguardModal] = useState(false);
 
   const [formData, setFormData] = useState<IGovernanceSignOff>({
     assessorName: '',
@@ -31,6 +43,122 @@ export default function GovernanceSignOff() {
   }, [currentRoute]);
 
   if (!currentRoute) return null;
+
+  // Compute all Governance Safeguards
+  const hazards = currentRoute.hazards || [];
+  const unconfirmedAlarpHazards = hazards.filter((h) => !h.alarpConfirmed);
+  const highRiskNoJustification = hazards.filter(
+    (h) => h.residualScore >= 15 && !h.alarpJustification?.trim()
+  );
+  const hasMappedLine = (currentRoute.pathCoordinates?.length || 0) >= 2;
+  const vr = currentRoute.vehicleRestrictions;
+  const hasFleetSelection =
+    (vr?.recommendedVehicleIds?.length || 0) + (vr?.recommendedVehicleTypes?.length || 0) > 0;
+  const hasRouteSummary = Boolean(currentRoute.routeSummary?.trim());
+
+  const bottleneck = calculateRouteBottleneckLimits(hazards, currentRoute.escapeRoutes || []);
+  const compat = evaluateFleetCompatibility(hazards, vr);
+  const conflictingRecommendedBuses = buses.filter((b) => {
+    if (!vr?.recommendedVehicleIds?.includes(b.id)) return false;
+    if (!compat.doubleDeckerSafe && b.vehicleType === 'double_decker') return true;
+    if (!compat.coachSafe && (b.vehicleType === 'coach_tri_axle' || b.lengthM >= 13.5)) return true;
+    if (bottleneck.maxLengthM && b.lengthM > bottleneck.maxLengthM) return true;
+    if (bottleneck.maxWidthM && b.widthM > bottleneck.maxWidthM) return true;
+    if (bottleneck.maxHeightM && b.heightM > bottleneck.maxHeightM) return true;
+    const wt = b.weightTonnes ?? 18;
+    if (compat.minBridgeWeightTonnes !== null && wt > compat.minBridgeWeightTonnes) return true;
+    if (bottleneck.maxWeightTonnes !== null && wt > bottleneck.maxWeightTonnes) return true;
+    return false;
+  });
+
+  interface SafeguardCheck {
+    id: string;
+    label: string;
+    passed: boolean;
+    detail: string;
+    targetTab: ActiveTab;
+    actionLabel: string;
+    blocking: boolean;
+  }
+
+  const safeguardChecks: SafeguardCheck[] = [
+    {
+      id: 'alarp',
+      label: 'ALARP Confirmed on All Hazards',
+      passed: unconfirmedAlarpHazards.length === 0,
+      detail:
+        unconfirmedAlarpHazards.length === 0
+          ? `All ${hazards.length} hazard(s) have ALARP confirmed.`
+          : `${unconfirmedAlarpHazards.length} hazard(s) still missing ALARP confirmation: ${unconfirmedAlarpHazards
+              .map((h) => h.title)
+              .slice(0, 3)
+              .join(', ')}${unconfirmedAlarpHazards.length > 3 ? '...' : ''}`,
+      targetTab: 'hazards',
+      actionLabel: 'Go to Hazard Register',
+      blocking: true,
+    },
+    {
+      id: 'high_risk_alarp_note',
+      label: 'High / Extreme Residual Risk Justification',
+      passed: highRiskNoJustification.length === 0,
+      detail:
+        highRiskNoJustification.length === 0
+          ? 'All High/Extreme residual risks have ALARP justification (or none ≥ 15).'
+          : `${highRiskNoJustification.length} hazard(s) have Residual Risk ≥ 15 without an ALARP justification note.`,
+      targetTab: 'hazards',
+      actionLabel: 'Add ALARP Justification',
+      blocking: true,
+    },
+    {
+      id: 'route_line',
+      label: 'Mapped Route Line Present',
+      passed: hasMappedLine,
+      detail: hasMappedLine
+        ? `Route path recorded (${currentRoute.pathCoordinates.length} GPS/road points).`
+        : 'No highlighted route line recorded yet (use Live GPS or Trace Road Line).',
+      targetTab: 'map',
+      actionLabel: 'Go to Route Map',
+      blocking: true,
+    },
+    {
+      id: 'fleet_allocated',
+      label: 'Cleared Fleet Allocated',
+      passed: hasFleetSelection,
+      detail: hasFleetSelection
+        ? 'Primary recommended vehicle(s) / class(es) selected.'
+        : 'No Recommended vehicle or bus class selected in Fleet Clearance.',
+      targetTab: 'fleet',
+      actionLabel: 'Go to Fleet Clearance',
+      blocking: true,
+    },
+    {
+      id: 'fleet_bottleneck_clean',
+      label: 'No Fleet vs. Bottleneck / Hazard Conflicts',
+      passed: conflictingRecommendedBuses.length === 0,
+      detail:
+        conflictingRecommendedBuses.length === 0
+          ? 'All recommended buses comply with route bottleneck & hazard limits.'
+          : `${conflictingRecommendedBuses.length} recommended bus(es) exceed route bottleneck/hazard limits (#${conflictingRecommendedBuses
+              .map((b) => b.fleetNumber)
+              .join(', #')}).`,
+      targetTab: 'fleet',
+      actionLabel: 'Resolve Fleet Conflict',
+      blocking: true,
+    },
+    {
+      id: 'route_summary',
+      label: 'HS4 Route Summary & Context Completed',
+      passed: hasRouteSummary,
+      detail: hasRouteSummary
+        ? 'Route Summary & Operational Context filled in for HS4 printout.'
+        : 'Route Summary is blank — fill it in under the Map page.',
+      targetTab: 'map',
+      actionLabel: 'Fill In Route Summary',
+      blocking: false,
+    },
+  ];
+
+  const blockingFailures = safeguardChecks.filter((c) => c.blocking && !c.passed);
 
   // Canvas drawing handlers for Assessor
   const startAssessorDraw = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
@@ -122,6 +250,13 @@ export default function GovernanceSignOff() {
 
   const handleSaveSignOff = (e: React.FormEvent) => {
     e.preventDefault();
+
+    const isCompletingSignOff = formData.status === 'APPROVED' || formData.status === 'PENDING_REVIEW';
+    if (isCompletingSignOff && blockingFailures.length > 0) {
+      setShowSafeguardModal(true);
+      showToast(`Safeguard blocked sign-off: ${blockingFailures.length} required check(s) incomplete`);
+      return;
+    }
 
     let assessorSig = formData.assessorSignature;
     if (assessorCanvasRef.current) {
@@ -231,6 +366,62 @@ export default function GovernanceSignOff() {
           </div>
         </div>
       )}
+
+      {/* Safeguard Readiness Gate */}
+      <div className={`rounded-2xl border p-5 space-y-3 ${
+        blockingFailures.length === 0
+          ? 'bg-emerald-50 border-emerald-200'
+          : 'bg-red-50 border-red-200'
+      }`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center space-x-2">
+            {blockingFailures.length === 0 ? (
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+            ) : (
+              <ShieldAlert className="w-5 h-5 text-red-600 shrink-0" />
+            )}
+            <div>
+              <h3 className={`text-sm font-black ${blockingFailures.length === 0 ? 'text-emerald-950' : 'text-red-950'}`}>
+                {blockingFailures.length === 0
+                  ? 'All Governance Safeguards Met — Ready for Formal Sign-Off'
+                  : `Safeguard Gate: ${blockingFailures.length} Required Check(s) Must Be Completed Before Sign-Off`}
+              </h3>
+              <p className="text-xs text-slate-600">
+                Sign-off (Pending Review or Approved) is locked until ALARP and route/fleet safeguards pass.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          {safeguardChecks.map((chk) => (
+            <div
+              key={chk.id}
+              className={`p-3 rounded-xl border text-xs flex items-start justify-between gap-2 bg-white ${
+                chk.passed ? 'border-emerald-200' : chk.blocking ? 'border-red-300' : 'border-amber-300'
+              }`}
+            >
+              <div className="space-y-0.5">
+                <div className="font-black text-slate-900 flex items-center space-x-1.5">
+                  <span>{chk.passed ? '✅' : chk.blocking ? '⛔' : '⚠️'}</span>
+                  <span>{chk.label}</span>
+                </div>
+                <p className="text-[11px] text-slate-600">{chk.detail}</p>
+              </div>
+              {!chk.passed && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab(chk.targetTab)}
+                  className="px-2.5 py-1 rounded-lg bg-stagecoach-navy hover:bg-slate-800 text-stagecoach-amber font-bold text-[10px] shrink-0 cursor-pointer flex items-center space-x-1"
+                >
+                  <span>{chk.actionLabel}</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
 
       <form onSubmit={handleSaveSignOff} className="space-y-6">
         
@@ -436,13 +627,67 @@ export default function GovernanceSignOff() {
         <div className="flex items-center justify-end space-x-4 pt-2">
           <button
             type="submit"
-            className="px-8 py-3 bg-stagecoach-blue hover:bg-blue-800 text-white text-sm font-extrabold rounded-xl shadow-lg transition-all"
+            className="px-8 py-3 bg-stagecoach-blue hover:bg-blue-800 text-white text-sm font-extrabold rounded-xl shadow-lg transition-all cursor-pointer"
           >
             Save & Certify Route Governance
           </button>
         </div>
 
       </form>
+
+      {/* Safeguard Blocker Prompt Modal */}
+      {showSafeguardModal && (
+        <div className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-red-200 shadow-2xl max-w-lg w-full overflow-hidden">
+            <div className="bg-red-600 text-white px-5 py-4 flex items-center space-x-3">
+              <ShieldAlert className="w-6 h-6 shrink-0" />
+              <div>
+                <h3 className="text-base font-black">Governance Sign-Off Blocked by Safeguard</h3>
+                <p className="text-xs text-red-100">
+                  ALARP and required safety checks must be completed before signing off this RRA.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <p className="text-xs sm:text-sm text-slate-700 font-medium">
+                Please resolve the following missed item(s) before submitting for review or approval:
+              </p>
+
+              <div className="space-y-2 max-h-60 overflow-y-auto">
+                {blockingFailures.map((chk) => (
+                  <div key={chk.id} className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-center justify-between gap-2 text-xs">
+                    <div>
+                      <strong className="text-red-900 block">{chk.label}</strong>
+                      <span className="text-red-800">{chk.detail}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowSafeguardModal(false);
+                        setActiveTab(chk.targetTab);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-stagecoach-navy hover:bg-slate-800 text-stagecoach-amber font-black text-[11px] shrink-0 cursor-pointer"
+                    >
+                      {chk.actionLabel}
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowSafeguardModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouteContext } from '@/context/RouteContext';
 import { RouteStop, StopType } from '@/types/route';
 import { 
@@ -14,7 +14,8 @@ import {
   Trash2,
   ArrowRight,
   ShieldCheck,
-  AlertCircle
+  AlertCircle,
+  LocateFixed
 } from 'lucide-react';
 
 const CATEGORY_OPTIONS: { type: StopType; label: string; icon: string; color: string; activeColor: string }[] = [
@@ -68,6 +69,11 @@ export default function StopCategorisationWizard() {
   } = useRouteContext();
 
   const [stopsList, setStopsList] = useState<RouteStop[]>([]);
+  const [focusedStopId, setFocusedStopId] = useState<string | null>(null);
+  const miniMapContainerRef = useRef<HTMLDivElement>(null);
+  const miniMapRef = useRef<any>(null);
+  const miniLeafletRef = useRef<any>(null);
+  const miniMarkersGroupRef = useRef<any>(null);
 
   useEffect(() => {
     if (isCategorisationWizardOpen && currentRoute?.stops) {
@@ -83,8 +89,93 @@ export default function StopCategorisationWizard() {
         };
       });
       setStopsList(normalized);
+      setFocusedStopId(normalized[0]?.id || null);
     }
   }, [isCategorisationWizardOpen, currentRoute]);
+
+  // Initialize interactive mini-map when wizard opens
+  useEffect(() => {
+    if (!isCategorisationWizardOpen) {
+      if (miniMapRef.current) {
+        miniMapRef.current.remove();
+        miniMapRef.current = null;
+        miniMarkersGroupRef.current = null;
+      }
+      return;
+    }
+
+    let cancelled = false;
+    const initMiniMap = async () => {
+      if (!miniMapContainerRef.current || miniMapRef.current) return;
+      const L = (await import('leaflet')).default;
+      if (cancelled || !miniMapContainerRef.current) return;
+
+      miniLeafletRef.current = L;
+      const map = L.map(miniMapContainerRef.current, {
+        center: [57.15, -3.8],
+        zoom: 11,
+        zoomControl: true,
+      });
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap',
+      }).addTo(map);
+
+      miniMarkersGroupRef.current = L.layerGroup().addTo(map);
+      miniMapRef.current = map;
+
+      setTimeout(() => {
+        map.invalidateSize();
+      }, 150);
+    };
+
+    initMiniMap();
+    return () => {
+      cancelled = true;
+    };
+  }, [isCategorisationWizardOpen]);
+
+  // Render route line + numbered stop pins on the mini-map & pan to focusedStopId
+  useEffect(() => {
+    const map = miniMapRef.current;
+    const L = miniLeafletRef.current;
+    const group = miniMarkersGroupRef.current;
+    if (!isCategorisationWizardOpen || !map || !L || !group) return;
+
+    group.clearLayers();
+
+    if (currentRoute?.pathCoordinates && currentRoute.pathCoordinates.length >= 2) {
+      L.polyline(currentRoute.pathCoordinates, {
+        color: '#00387A',
+        weight: 4,
+        opacity: 0.75,
+      }).addTo(group);
+    }
+
+    stopsList.forEach((stop, idx) => {
+      const isFocused = stop.id === focusedStopId;
+      const icon = L.divIcon({
+        className: 'wizard-stop-pin',
+        html: `<div style="width:${isFocused ? 30 : 24}px;height:${isFocused ? 30 : 24}px;border-radius:9999px;background:${isFocused ? '#f59e0b' : '#0284c7'};color:${isFocused ? '#0f172a' : '#ffffff'};border:${isFocused ? '3px solid #ffffff' : '2px solid #ffffff'};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:${isFocused ? 13 : 11}px;box-shadow:0 3px 10px rgba(0,0,0,0.45);">${idx + 1}</div>`,
+        iconSize: [isFocused ? 30 : 24, isFocused ? 30 : 24],
+        iconAnchor: [isFocused ? 15 : 12, isFocused ? 15 : 12],
+      });
+      const marker = L.marker([stop.lat, stop.lng], { icon, zIndexOffset: isFocused ? 1000 : 100 }).addTo(group);
+      marker.bindTooltip(`#${idx + 1} ${stop.name}`, { direction: 'top', offset: [0, -10] });
+      marker.on('click', () => {
+        setFocusedStopId(stop.id);
+      });
+    });
+
+    const focused = stopsList.find((s) => s.id === focusedStopId);
+    if (focused) {
+      map.setView([focused.lat, focused.lng], Math.max(map.getZoom(), 15), { animate: true });
+    } else if (stopsList.length > 0) {
+      const bounds = L.latLngBounds(stopsList.map((s) => [s.lat, s.lng] as [number, number]));
+      map.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+    }
+  }, [isCategorisationWizardOpen, stopsList, focusedStopId, currentRoute?.pathCoordinates]);
 
   if (!isCategorisationWizardOpen) return null;
 
@@ -158,7 +249,7 @@ export default function StopCategorisationWizard() {
 
   return (
     <div className="fixed inset-0 z-[10010] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-150 my-auto flex flex-col max-h-[90vh]">
+      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-5xl overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-150 my-auto flex flex-col max-h-[92vh]">
         
         {/* Header */}
         <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 p-5 border-b border-slate-800 flex items-start justify-between shrink-0">
@@ -211,8 +302,9 @@ export default function StopCategorisationWizard() {
           )}
         </div>
 
-        {/* Stops List */}
-        <div className="p-5 space-y-4 overflow-y-auto flex-1">
+        {/* Stops List + Live Map Preview Split */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 flex-1 min-h-0 overflow-hidden">
+          <div className="lg:col-span-7 p-4 sm:p-5 space-y-4 overflow-y-auto">
           {stopsList.length === 0 ? (
             <div className="text-center py-10 bg-slate-950/40 rounded-2xl border border-dashed border-slate-800 p-6">
               <MapPin className="w-10 h-10 text-slate-600 mx-auto mb-2" />
@@ -232,7 +324,12 @@ export default function StopCategorisationWizard() {
             stopsList.map((stop, index) => (
               <div
                 key={stop.id || index}
-                className="bg-slate-950 border border-slate-800 hover:border-slate-700 rounded-2xl p-4 transition-all space-y-3"
+                onClick={() => setFocusedStopId(stop.id)}
+                className={`bg-slate-950 rounded-2xl p-4 transition-all space-y-3 cursor-pointer border ${
+                  focusedStopId === stop.id
+                    ? 'border-stagecoach-amber ring-2 ring-amber-500/30'
+                    : 'border-slate-800 hover:border-slate-700'
+                }`}
               >
                 {/* Top Row: Name & Lat/Lng */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -265,6 +362,28 @@ export default function StopCategorisationWizard() {
                     <span className="text-[11px] font-mono text-slate-400 bg-slate-900 px-2 py-1 rounded-lg border border-slate-800">
                       {stop.lat.toFixed(4)}, {stop.lng.toFixed(4)}
                     </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setFocusedStopId(stop.id);
+                      }}
+                      className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[10px] font-bold transition cursor-pointer inline-flex items-center space-x-1"
+                      title="Show this stop on the map"
+                    >
+                      <LocateFixed className="w-3 h-3" />
+                      <span>Locate</span>
+                    </button>
+                    <a
+                      href={`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${stop.lat},${stop.lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-[10px] font-bold transition"
+                      title="Open in Google Street View"
+                    >
+                      📷 Street View
+                    </a>
                     <button
                       type="button"
                       onClick={() => convertStopToHazard(stop)}
@@ -340,6 +459,21 @@ export default function StopCategorisationWizard() {
               <span>Add Another Location Point</span>
             </button>
           )}
+          </div>
+
+          {/* Right Panel: Interactive Stop Locator Mini-Map */}
+          <div className="lg:col-span-5 border-t lg:border-t-0 lg:border-l border-slate-800 bg-slate-950 flex flex-col min-h-[240px] lg:min-h-0">
+            <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between text-xs">
+              <span className="font-black text-stagecoach-amber uppercase tracking-wider flex items-center space-x-1.5">
+                <MapPin className="w-3.5 h-3.5" />
+                <span>Stop Location Preview</span>
+              </span>
+              <span className="text-[11px] text-slate-400">
+                Click any stop to zoom to pin
+              </span>
+            </div>
+            <div ref={miniMapContainerRef} className="w-full flex-1 min-h-[220px]" />
+          </div>
         </div>
 
         {/* Footer Actions */}
