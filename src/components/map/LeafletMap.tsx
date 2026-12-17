@@ -94,6 +94,7 @@ export default function LeafletMap() {
   const [altMaxWeightT, setAltMaxWeightT] = useState<string>('');
   const [isRoutingEscape, setIsRoutingEscape] = useState(false);
   const [isRepairingRoutePath, setIsRepairingRoutePath] = useState(false);
+  const lastAutoFittedRouteIdRef = useRef<string | null>(null);
   const [isDrivingEscapeRoute, setIsDrivingEscapeRoute] = useState(false);
   const [editingEscapeRouteId, setEditingEscapeRouteId] = useState<string | null>(null);
   const escapeWatchIdRef = useRef<number | null>(null);
@@ -266,9 +267,43 @@ export default function LeafletMap() {
         }
       }
 
-      const snapped = await fetchSnappedRoadCoords(waypoints);
-      const finalCoords = snapped ? snapped.coords : waypoints;
-      const nextDistKm = snapped ? snapped.distanceKm : calculateTotalRouteDistanceKm(finalCoords);
+      let finalCoords: [number, number][] = [];
+      let nextDistKm = 0;
+      let usedRoadSnap = false;
+
+      if (waypoints.length <= 15) {
+        const snapped = await fetchSnappedRoadCoords(waypoints);
+        if (snapped) {
+          finalCoords = snapped.coords;
+          nextDistKm = snapped.distanceKm;
+          usedRoadSnap = true;
+        }
+      } else {
+        // Chunk large stop lists into batches of 15 for OSRM reliability
+        let allSnapped = true;
+        for (let i = 0; i < waypoints.length - 1; i += 14) {
+          const chunk = waypoints.slice(i, i + 15);
+          const snappedChunk = await fetchSnappedRoadCoords(chunk);
+          if (!snappedChunk) {
+            allSnapped = false;
+            break;
+          }
+          finalCoords = finalCoords.length === 0 ? snappedChunk.coords : [...finalCoords, ...snappedChunk.coords.slice(1)];
+          nextDistKm += snappedChunk.distanceKm;
+        }
+        if (allSnapped && finalCoords.length >= 2) {
+          nextDistKm = parseFloat(nextDistKm.toFixed(2));
+          usedRoadSnap = true;
+        } else {
+          finalCoords = [];
+          nextDistKm = 0;
+        }
+      }
+
+      if (!usedRoadSnap) {
+        finalCoords = waypoints;
+        nextDistKm = calculateTotalRouteDistanceKm(finalCoords);
+      }
 
       updateCurrentRoute((prev) => ({
         ...prev,
@@ -278,7 +313,7 @@ export default function LeafletMap() {
       }));
 
       showToast(
-        snapped
+        usedRoadSnap
           ? `✅ Traced road route through ${sortedStops.length} stops (${nextDistKm} km)`
           : `⚠️ Connected ${sortedStops.length} stops (${nextDistKm} km) — road router offline`
       );
@@ -1307,17 +1342,43 @@ export default function LeafletMap() {
     );
   };
 
-  const handleCenterMap = () => {
-    if (!mapInstanceRef.current || !currentRoute) return;
-    if (currentRoute.pathCoordinates.length > 0 && polylineLayerRef.current) {
-      mapInstanceRef.current.fitBounds(polylineLayerRef.current.getBounds(), {
+  const fitMapToCurrentRoute = (showFeedback = false) => {
+    if (!mapInstanceRef.current || !L || !currentRoute) return false;
+    const allPts: [number, number][] = [
+      ...(currentRoute.pathCoordinates || []),
+      ...(currentRoute.stops || []).map((s) => [s.lat, s.lng] as [number, number]),
+      ...(currentRoute.hazards || []).map((h) => [h.lat, h.lng] as [number, number]),
+      ...(currentRoute.escapeRoutes || []).flatMap((e) => e.pathCoordinates || []),
+    ];
+    if (allPts.length === 0) return false;
+
+    if (allPts.length === 1) {
+      mapInstanceRef.current.setView(allPts[0], 14, { animate: true });
+    } else {
+      const bounds = L.latLngBounds(allPts);
+      mapInstanceRef.current.fitBounds(bounds, {
         padding: [50, 50],
+        maxZoom: 15,
+        animate: true,
       });
-      showToast('Map centered to route geometry');
-    } else if (currentRoute.stops.length > 0) {
-      const latlngs = currentRoute.stops.map((s) => [s.lat, s.lng] as [number, number]);
-      mapInstanceRef.current.fitBounds(latlngs, { padding: [50, 50] });
     }
+    if (showFeedback) {
+      showToast('Map centered to route geometry');
+    }
+    return true;
+  };
+
+  useEffect(() => {
+    if (!currentRoute?.id || !mapInstanceRef.current || !L) return;
+    if (lastAutoFittedRouteIdRef.current === currentRoute.id) return;
+    const fitted = fitMapToCurrentRoute(false);
+    if (fitted) {
+      lastAutoFittedRouteIdRef.current = currentRoute.id;
+    }
+  }, [currentRoute?.id, L, currentRoute?.pathCoordinates?.length, currentRoute?.stops?.length]);
+
+  const handleCenterMap = () => {
+    fitMapToCurrentRoute(true);
   };
 
   const totalDwellMin = currentRoute?.stops.reduce((sum, s) => sum + (s.dwellMinutes ?? 1), 0) || 0;
@@ -1524,6 +1585,19 @@ export default function LeafletMap() {
                 <span>🟨</span>
                 <span>+ Alternative Route</span>
               </button>
+
+              {currentRoute.stops.length >= 2 && (
+                <button
+                  type="button"
+                  disabled={isRepairingRoutePath}
+                  onClick={handleTraceRouteFromStops}
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition cursor-pointer bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white shadow-sm"
+                  title="Snap a highlighted blue road line through all recorded stops"
+                >
+                  <span>✨</span>
+                  <span>{isRepairingRoutePath ? 'Tracing...' : 'Trace Road Line'}</span>
+                </button>
+              )}
             </div>
 
             <form onSubmit={handleSearchLocation} className="flex items-center space-x-1.5">
@@ -1684,11 +1758,11 @@ export default function LeafletMap() {
           </div>
         )}
 
-        {/* Repair Banner when stops exist but route line has < 2 points */}
+        {/* Repair Banner when stops exist but route line is missing or incomplete */}
         {currentRoute &&
           surveyStatus !== 'recording' &&
           currentRoute.stops.length >= 2 &&
-          currentRoute.pathCoordinates.length < 2 && (
+          currentRoute.pathCoordinates.length < currentRoute.stops.length && (
             <div className="bg-sky-50 border-2 border-sky-400 rounded-2xl p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
               <div className="text-xs text-sky-950">
                 <strong className="block font-black">

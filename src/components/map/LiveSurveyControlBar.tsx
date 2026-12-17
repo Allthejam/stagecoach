@@ -45,12 +45,26 @@ export default function LiveSurveyControlBar() {
     setIsCategorisationWizardOpen,
     isAutoCenterMap,
     setIsAutoCenterMap,
-    currentRoute
+    currentRoute,
+    setIsNewRouteModalOpen,
+    showToast
   } = useRouteContext();
 
   const { gpsPermission, openPermissionsModal, requestGpsPermission } = usePwa();
 
+  const routeAlreadyHasData = Boolean(
+    currentRoute &&
+      (currentRoute.pathCoordinates.length > 0 ||
+        currentRoute.stops.length > 0 ||
+        currentRoute.hazards.length > 0)
+  );
+
   const handleStartSurvey = async () => {
+    if (routeAlreadyHasData) {
+      setIsNewRouteModalOpen(true);
+      showToast('Enter new route details first before starting a new live survey');
+      return;
+    }
     if (gpsPermission === 'denied') {
       openPermissionsModal();
       return;

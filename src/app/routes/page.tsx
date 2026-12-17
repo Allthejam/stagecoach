@@ -63,10 +63,11 @@ export default function RoutesPage() {
     pendingSyncCount,
     isSyncing,
     syncNow,
-    archiveAndRenewRoute
+    archiveAndRenewRoute,
+    isNewRouteModalOpen,
+    setIsNewRouteModalOpen,
   } = useRouteContext();
 
-  const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [modalRegion, setModalRegion] = useState('');
   const [modalDepot, setModalDepot] = useState('');
   const [modalNumber, setModalNumber] = useState('');
@@ -82,7 +83,7 @@ export default function RoutesPage() {
     setModalTitle('');
     setModalAssessor('');
     setModalError('');
-    setIsNewModalOpen(true);
+    setIsNewRouteModalOpen(true);
   };
 
   if (loading) {
@@ -123,7 +124,7 @@ export default function RoutesPage() {
     setModalDepot('');
     setModalAssessor('');
     setModalError('');
-    setIsNewModalOpen(false);
+    setIsNewRouteModalOpen(false);
   };
 
   const navItems: { id: ActiveTab; label: string; icon: React.ComponentType<{ className?: string }>; count?: number }[] = [
@@ -208,7 +209,7 @@ export default function RoutesPage() {
                 setModalRegion(selectedRegionFilter || operatorProfile.region || '');
                 setModalDepot(selectedGarageFilter || operatorProfile.depot || '');
                 setModalAssessor(operatorProfile.displayName || '');
-                setIsNewModalOpen(true);
+                setIsNewRouteModalOpen(true);
               }}
               className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-stagecoach-blue hover:bg-blue-700 text-white font-bold rounded-lg shadow transition cursor-pointer"
             >
@@ -391,7 +392,7 @@ export default function RoutesPage() {
       <HazardDetailModal />
 
       {/* New Route Modal */}
-      {isNewModalOpen && (
+      {isNewRouteModalOpen && (
         <div className="fixed inset-0 z-[10050] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-150">
             <div className="bg-stagecoach-navy text-white p-5 flex items-center justify-between">
@@ -405,7 +406,7 @@ export default function RoutesPage() {
                 </div>
               </div>
               <button
-                onClick={() => setIsNewModalOpen(false)}
+                onClick={() => setIsNewRouteModalOpen(false)}
                 className="text-slate-400 hover:text-white p-1 rounded-lg text-lg font-bold"
               >
                 &times;
@@ -497,7 +498,7 @@ export default function RoutesPage() {
               <div className="flex items-center justify-end space-x-2.5 pt-3 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setIsNewModalOpen(false)}
+                  onClick={() => setIsNewRouteModalOpen(false)}
                   className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition"
                 >
                   Cancel

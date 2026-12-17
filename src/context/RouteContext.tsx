@@ -81,6 +81,8 @@ interface RouteContextType {
   setIsAutoCenterMap: (autoCenter: boolean) => void;
   isDossierModalOpen: boolean;
   setIsDossierModalOpen: (open: boolean) => void;
+  isNewRouteModalOpen: boolean;
+  setIsNewRouteModalOpen: (open: boolean) => void;
   isOnline: boolean;
   pendingSyncCount: number;
   isSyncing: boolean;
@@ -215,6 +217,7 @@ export function RouteProvider({ children }: { children: ReactNode }) {
   const [isStartLocationModalOpen, setIsStartLocationModalOpen] = useState(false);
   const [isAutoCenterMap, setIsAutoCenterMap] = useState(true);
   const [isDossierModalOpen, setIsDossierModalOpen] = useState(false);
+  const [isNewRouteModalOpen, setIsNewRouteModalOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -1190,6 +1193,8 @@ export function RouteProvider({ children }: { children: ReactNode }) {
         setIsAutoCenterMap,
         isDossierModalOpen,
         setIsDossierModalOpen,
+        isNewRouteModalOpen,
+        setIsNewRouteModalOpen,
         isOnline,
         pendingSyncCount,
         isSyncing,
